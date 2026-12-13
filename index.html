@@ -2,11 +2,10 @@
 <html lang="zh-TW" class="dark">
 <head>
     <meta charset="UTF-8">
-    <!-- RWD 與 PWA 全螢幕視窗 Viewport 設定（含安全區域適配） -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <title>題庫管理與智慧出題系統 | Question Bank & Smart Exam Extractor</title>
 
-    <!-- PWA 實體檔案連結（對應同資料夾下的 manifest.json 與 icon.png） -->
+    <!-- PWA 設定 -->
     <meta name="application-name" content="智慧題庫系統">
     <meta name="apple-mobile-web-app-title" content="智慧題庫">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,15 +18,15 @@
 
     <!-- 載入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 載入 Google Fonts (Inter + Noto Sans TC) -->
+    <!-- 載入 Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- 載入 Font Awesome 圖示庫 -->
+    <!-- 載入 Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- 載入 PDF.js 解析 PDF 文件 -->
+    <!-- 載入 PDF.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <!-- 載入 Mammoth.js 解析 Word (.docx) 文件 -->
+    <!-- 載入 Mammoth.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 
     <script>
@@ -58,72 +57,30 @@
     </script>
 
     <style>
-        /* 基礎防止水平溢出與觸控優化 */
         html, body {
             max-width: 100%;
             overflow-x: hidden;
             -webkit-tap-highlight-color: transparent;
         }
-
-        /* iOS / Android PWA 獨立視窗安全區域補償 */
-        .safe-pt {
-            padding-top: env(safe-area-inset-top, 0px);
-        }
-        .safe-pb {
-            padding-bottom: env(safe-area-inset-bottom, 0px);
-        }
-        .main-bottom-space {
-            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-        }
+        .safe-pt { padding-top: env(safe-area-inset-top, 0px); }
+        .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0px); }
+        .main-bottom-space { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
         @media (min-width: 768px) {
-            .main-bottom-space {
-                padding-bottom: 2.5rem;
-            }
+            .main-bottom-space { padding-bottom: 2.5rem; }
         }
-
-        /* 自訂捲軸樣式 */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.35);
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(148, 163, 184, 0.55);
-        }
-
-        /* 卡片微幅動畫 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
         @keyframes fadeSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        .animate-card {
-            animation: fadeSlideUp 0.25s ease-out forwards;
-        }
-
-        /* 列印專用樣式 */
+        .animate-card { animation: fadeSlideUp 0.25s ease-out forwards; }
         @media print {
-            body {
-                background: #ffffff !important;
-                color: #000000 !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .print-only {
-                display: block !important;
-            }
+            body { background: #ffffff !important; color: #000000 !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
             .print-card {
                 border: 1px solid #cbd5e1 !important;
                 background: #ffffff !important;
@@ -169,7 +126,7 @@
             <div class="space-y-2">
                 <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Gemini API Key</label>
                 <div class="relative">
-                    <input type="password" id="gemini-api-key-input" placeholder="AIzaSy..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                    <input type="password" id="gemini-api-key-input" placeholder="AIzaSy... 或 AQ...." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
                     <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer">
                         <i id="api-key-eye-icon" class="fa-solid fa-eye"></i>
                     </button>
@@ -267,7 +224,6 @@
     <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 safe-pt no-print">
         <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3">
-                <!-- 品牌標題 -->
                 <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-academy-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-academy-500/20 shrink-0">
                         <i class="fa-solid fa-layer-group text-base sm:text-lg"></i>
@@ -282,7 +238,6 @@
                     </div>
                 </div>
 
-                <!-- 右側狀態、PWA 安裝提示、API 金鑰與主題切換 -->
                 <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                     <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -291,21 +246,18 @@
                         <span>題</span>
                     </div>
 
-                    <!-- PWA 安裝按鈕 -->
                     <button id="pwa-install-btn" type="button" onclick="triggerPwaInstall()" title="安裝為獨立應用程式"
                         class="hidden px-2.5 py-1.5 rounded-xl bg-academy-600 hover:bg-academy-500 text-white text-xs font-semibold shadow-sm items-center gap-1.5 transition cursor-pointer">
                         <i class="fa-solid fa-mobile-screen-button"></i>
                         <span class="hidden sm:inline">安裝 App</span>
                     </button>
 
-                    <!-- Gemini API Key 設定鈕 -->
                     <button id="api-key-btn" type="button" onclick="openApiKeyModal()" title="設定 Gemini API 金鑰"
                         class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition border border-slate-200/70 dark:border-slate-700 cursor-pointer relative">
                         <i class="fa-solid fa-key text-xs sm:text-sm"></i>
                         <span id="api-key-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
                     </button>
 
-                    <!-- 深淺色主題切換鈕 -->
                     <button id="theme-toggle-btn" type="button" onclick="toggleTheme()" title="切換深淺色主題"
                         class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition border border-slate-200/70 dark:border-slate-700 cursor-pointer">
                         <i id="theme-icon" class="fa-solid fa-sun text-amber-400 text-xs sm:text-sm"></i>
@@ -313,7 +265,7 @@
                 </div>
             </div>
 
-            <!-- 桌面與平板功能分頁切換列 -->
+            <!-- 桌面與平板功能分頁 -->
             <nav class="hidden md:flex gap-2 pb-2.5 overflow-x-auto" aria-label="主要功能選單">
                 <button type="button" onclick="switchTab('extract')" id="tab-btn-extract" class="tab-btn active flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer">
                     <i class="fa-solid fa-crosshairs"></i>
@@ -332,7 +284,7 @@
         </div>
     </header>
 
-    <!-- 手機直式底部固定分頁導覽列 -->
+    <!-- 手機直式底部導覽列 -->
     <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200/90 dark:border-slate-800 safe-pb no-print" aria-label="行動版底部功能選單">
         <div class="grid grid-cols-3 h-15">
             <button type="button" onclick="switchTab('extract')" id="mobile-tab-btn-extract"
@@ -360,7 +312,7 @@
     <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 main-bottom-space">
 
         <!-- ========================================================= -->
-        <!-- 分頁 1：依範圍抓題測驗 (Extract & Quiz)                      -->
+        <!-- 分頁 1：依範圍抓題測驗                                     -->
         <!-- ========================================================= -->
         <section id="view-extract" class="space-y-4 sm:space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
@@ -393,7 +345,7 @@
                         </div>
 
                         <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                            <button type="button" onclick="document.getElementById('main-direct-folder-input').click()"
+                            <button type="button" onclick="triggerFolderUploadClick()"
                                 class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/70 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer">
                                 <i class="fa-solid fa-folder-open text-sm"></i>
                                 <span>上傳資料夾</span>
@@ -403,7 +355,7 @@
                             <button type="button" onclick="document.getElementById('main-direct-bank-input').click()"
                                 class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer">
                                 <i class="fa-solid fa-file-arrow-up text-sm"></i>
-                                <span>上傳題庫檔</span>
+                                <span>多選題庫檔</span>
                             </button>
                             <input type="file" id="main-direct-bank-input" accept=".pdf,.docx,.doc,.json,.txt,.csv" multiple class="hidden" onchange="handleMainDirectBankUpload(event)">
 
@@ -413,6 +365,25 @@
                                 <span>上傳圖片</span>
                             </button>
                             <input type="file" id="main-direct-image-input" accept="image/*" multiple class="hidden" onchange="handleMainDirectImageUpload(event)">
+                        </div>
+
+                        <p class="text-[10px] text-slate-400 leading-relaxed">
+                            ※ 手機/平板若無法選取整個資料夾，請改點「<strong>多選題庫檔</strong>」一次全選多份 PDF / Word 匯入。
+                        </p>
+
+                        <!-- 處理進度看板（解析資料夾與長文件時即時顯示） -->
+                        <div id="batch-progress-panel" class="hidden p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-2">
+                            <div class="flex items-center justify-between text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                                <span id="batch-progress-title" class="flex items-center gap-1.5 truncate">
+                                    <i class="fa-solid fa-spinner fa-spin"></i>
+                                    <span>正在準備解析檔案...</span>
+                                </span>
+                                <span id="batch-progress-percent" class="shrink-0 ml-2">0%</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                <div id="batch-progress-bar" class="h-full bg-gradient-to-r from-academy-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <p id="batch-progress-detail" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">請保持頁面開啟...</p>
                         </div>
 
                         <!-- 展開/收合「快速輸入題目與答案」抽屜 -->
@@ -484,7 +455,6 @@
                             </button>
                         </div>
 
-                        <!-- 圖片搜尋進行中 / 搜尋結果狀態條 -->
                         <div id="image-search-status-box" class="hidden p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center gap-2.5">
                             <img id="image-search-thumb" src="" alt="搜尋圖片縮圖" class="w-11 h-11 rounded-lg object-cover border border-sky-500/40 bg-slate-900 shrink-0">
                             <div class="flex-1 min-w-0">
@@ -526,11 +496,7 @@
                             </div>
                         </div>
                         <div id="extract-tags-container" class="flex flex-wrap gap-2 max-h-44 sm:max-h-48 overflow-y-auto p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
-                            <!-- 標籤由 JS 動態渲染 -->
                         </div>
-                        <p class="mt-1.5 text-[11px] text-slate-400 leading-relaxed">
-                            ※ 上傳資料夾或題庫檔後，此處會自動更新章節範圍；未勾選則從目前題庫「全部抓出」。
-                        </p>
                     </div>
 
                     <!-- 篩選附圖選項與全數抓取說明 -->
@@ -549,7 +515,6 @@
                         </div>
                     </div>
 
-                    <!-- 主要抓題按鈕 -->
                     <button type="button" onclick="executeExtraction(true, true)" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-academy-600 to-indigo-600 hover:from-academy-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-academy-600/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer">
                         <i class="fa-solid fa-bolt"></i>
                         <span>立即依範圍抓取全部題目與答案</span>
@@ -594,21 +559,16 @@
                         </div>
                     </div>
 
-                    <div id="extracted-questions-list" class="space-y-3.5 sm:space-y-4">
-                        <!-- 由 JS 動態生成抓取結果 -->
-                    </div>
+                    <div id="extracted-questions-list" class="space-y-3.5 sm:space-y-4"></div>
                 </div>
             </div>
         </section>
 
-
         <!-- ========================================================= -->
-        <!-- 分頁 2：題庫管理與新增 (Manage & Upload Images)            -->
+        <!-- 分頁 2：題庫管理與新增                                     -->
         <!-- ========================================================= -->
         <section id="view-manage" class="hidden space-y-4 sm:space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-
-                <!-- 左側：新增 / 編輯題目表單 -->
                 <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                         <h2 id="form-editor-title" class="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
@@ -636,7 +596,7 @@
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                                 題目內容（含選項） <span class="text-rose-500">*</span>
                             </label>
-                            <textarea id="input-question" rows="4" required placeholder="請輸入題幹與選項，例如：&#10;下列何者為決定 X 光光子最大能量的主要因素？&#10;(A) 管電流 (mA)&#10;(B) 管電壓 (kVp)&#10;(C) 曝露時間 (sec)&#10;(D) 靶材原子序"
+                            <textarea id="input-question" rows="4" required placeholder="請輸入題幹與選項..."
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500 leading-relaxed"></textarea>
                         </div>
 
@@ -657,7 +617,6 @@
                                         <i class="fa-regular fa-image text-lg"></i>
                                     </div>
                                     <p class="text-xs font-medium text-slate-700 dark:text-slate-300">點擊選擇圖片、拖曳檔案至此，或貼上截圖</p>
-                                    <p class="text-[11px] text-slate-400">題庫上有附圖時，抓出來的題目都會完整顯示該圖片</p>
                                 </div>
 
                                 <div id="image-preview-wrapper" class="hidden relative">
@@ -692,7 +651,6 @@
                     </form>
                 </div>
 
-                <!-- 右側：現有題庫總覽與管理 -->
                 <div class="lg:col-span-7 space-y-3.5 sm:space-y-4">
                     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="relative flex-1">
@@ -707,21 +665,16 @@
                         </div>
                     </div>
 
-                    <div id="manage-questions-list" class="space-y-3">
-                        <!-- 由 JS 動態渲染所有題庫卡片 -->
-                    </div>
+                    <div id="manage-questions-list" class="space-y-3"></div>
                 </div>
             </div>
         </section>
-
 
         <!-- ========================================================= -->
         <!-- 分頁 3：批次匯入 / AI 智慧辨識 / JSON 備份                 -->
         <!-- ========================================================= -->
         <section id="view-batch" class="hidden space-y-4 sm:space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-
-                <!-- 卡片 A：Gemini AI 智慧解析 -->
                 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
                     <div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
                         <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
@@ -771,7 +724,6 @@
                     </button>
                 </div>
 
-                <!-- 卡片 B：快速格式化文字批次匯入 & JSON 完整備份 -->
                 <div class="space-y-4 sm:space-y-6">
                     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
                         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -810,7 +762,7 @@
                                 <i class="fa-solid fa-folder-open text-amber-500"></i>
                                 <span>匯入題庫檔 (.json/.pdf/.docx)</span>
                             </button>
-                            <input type="file" id="import-json-input" accept=".json,.pdf,.docx,.doc,.txt,.csv" class="hidden" onchange="importBankFromJson(event)">
+                            <input type="file" id="import-json-input" accept=".json,.pdf,.docx,.doc,.txt,.csv" multiple class="hidden" onchange="importBankFromJson(event)">
                         </div>
                     </div>
                 </div>
@@ -818,12 +770,11 @@
         </section>
     </main>
 
-    <!-- 隱藏的剪貼簿複製輔助區 -->
     <textarea id="clipboard-helper" class="fixed -left-[9999px] top-0 opacity-0" aria-hidden="true"></textarea>
 
     <script>
         // =========================================================================
-        // 0. PWA 安裝事件監聽（搭配實體 manifest.json 與 icon.png）
+        // 0. PWA 安裝事件監聽
         // =========================================================================
         let deferredInstallPrompt = null;
 
@@ -837,7 +788,6 @@
                     installBtn.classList.add('flex');
                 }
             });
-
             window.addEventListener('appinstalled', () => {
                 deferredInstallPrompt = null;
                 const installBtn = document.getElementById('pwa-install-btn');
@@ -860,7 +810,7 @@
         }
 
         // =========================================================================
-        // 1. 全域狀態（完全乾淨、無預設題庫）
+        // 1. 全域狀態與進度控制
         // =========================================================================
         const STORAGE_KEY = 'smart_question_bank_clean_v2';
         const API_KEY_STORAGE_KEY = 'smart_question_bank_gemini_api_key';
@@ -883,6 +833,34 @@
         let activeImageSearchMatchedIds = null;
         let activeImageSearchThumb = '';
 
+        function updateBatchProgress(visible, title = '', detail = '', percent = 0) {
+            const panel = document.getElementById('batch-progress-panel');
+            if (!panel) return;
+            if (!visible) {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            document.getElementById('batch-progress-title').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>${escapeHtml(title)}</span>`;
+            document.getElementById('batch-progress-detail').textContent = detail;
+            const safePct = Math.max(0, Math.min(100, Math.round(percent)));
+            document.getElementById('batch-progress-percent').textContent = `${safePct}%`;
+            document.getElementById('batch-progress-bar').style.width = `${safePct}%`;
+        }
+
+        function triggerFolderUploadClick() {
+            const input = document.getElementById('main-direct-folder-input');
+            // 檢測是否為不支援資料夾選取的 iOS 行動裝置
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (isIOS) {
+                showToast('iOS 系統不支援直接選取整個資料夾，已自動為您切換為「多選題庫檔」模式，請一次全選資料夾內的文件即可！', 'info');
+                document.getElementById('main-direct-bank-input').click();
+                return;
+            }
+            input.value = '';
+            input.click();
+        }
+
         // =========================================================================
         // 2. 初始化與本地儲存管理
         // =========================================================================
@@ -898,35 +876,21 @@
         });
 
         function safeStorageGet(key) {
-            try {
-                return window.localStorage.getItem(key);
-            } catch (e) {
-                return null;
-            }
+            try { return window.localStorage.getItem(key); } catch (e) { return null; }
         }
-
         function safeStorageSet(key, val) {
-            try {
-                window.localStorage.setItem(key, val);
-                return true;
-            } catch (e) {
-                return false;
-            }
+            try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; }
         }
 
         function getActiveGeminiApiKey() {
             const saved = safeStorageGet(API_KEY_STORAGE_KEY);
-            if (saved && saved.trim()) return saved.trim();
-            return "";
+            return (saved && saved.trim()) ? saved.trim() : "";
         }
 
         function updateApiKeyIndicator() {
             const hasKey = Boolean(getActiveGeminiApiKey());
             const dot = document.getElementById('api-key-status-dot');
-            if (dot) {
-                if (hasKey) dot.classList.remove('hidden');
-                else dot.classList.add('hidden');
-            }
+            if (dot) dot.classList.toggle('hidden', !hasKey);
         }
 
         function openApiKeyModal() {
@@ -936,11 +900,9 @@
             document.getElementById('api-key-eye-icon').className = 'fa-solid fa-eye';
             document.getElementById('api-key-modal').classList.remove('hidden');
         }
-
         function closeApiKeyModal() {
             document.getElementById('api-key-modal').classList.add('hidden');
         }
-
         function toggleApiKeyVisibility() {
             const input = document.getElementById('gemini-api-key-input');
             const icon = document.getElementById('api-key-eye-icon');
@@ -952,7 +914,6 @@
                 icon.className = 'fa-solid fa-eye';
             }
         }
-
         function saveApiKeyFromModal() {
             const val = document.getElementById('gemini-api-key-input').value.trim();
             safeStorageSet(API_KEY_STORAGE_KEY, val);
@@ -960,7 +921,6 @@
             closeApiKeyModal();
             showToast(val ? '已儲存 Gemini API 金鑰！' : '已清除 API 金鑰設定', val ? 'success' : 'info');
         }
-
         function clearSavedApiKey() {
             document.getElementById('gemini-api-key-input').value = '';
             safeStorageSet(API_KEY_STORAGE_KEY, '');
@@ -978,16 +938,14 @@
                         return;
                     }
                 }
-            } catch (e) {
-                console.warn('讀取本機題庫失敗');
-            }
+            } catch (e) {}
             questionBank = [];
         }
 
         function saveQuestionsToStorage() {
             const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(questionBank));
             if (!ok) {
-                showToast('瀏覽器儲存空間有限，目前變更已暫存於本次工作階段。', 'warning');
+                showToast('瀏覽器儲存空間已滿（圖片過多），建議匯出 JSON 備份或刪除部分舊圖片。', 'warning');
             }
         }
 
@@ -1028,12 +986,10 @@
         }
 
         function switchTab(tabName) {
-            const views = ['extract', 'manage', 'batch'];
-            views.forEach(v => {
+            ['extract', 'manage', 'batch'].forEach(v => {
                 const viewEl = document.getElementById(`view-${v}`);
                 const desktopBtn = document.getElementById(`tab-btn-${v}`);
                 const mobileBtn = document.getElementById(`mobile-tab-btn-${v}`);
-
                 if (v === tabName) {
                     viewEl.classList.remove('hidden');
                     if (desktopBtn) {
@@ -1080,9 +1036,7 @@
         }
 
         function getActiveScopedBank() {
-            if (selectedBankSource === 'ALL') {
-                return [...questionBank];
-            }
+            if (selectedBankSource === 'ALL') return [...questionBank];
             return questionBank.filter(q => (q.sourceBank || '未分類題庫') === selectedBankSource);
         }
 
@@ -1096,7 +1050,6 @@
                 badge.classList.add('hidden');
                 return;
             }
-
             bar.classList.remove('hidden');
 
             const sourceMap = new Map();
@@ -1130,7 +1083,6 @@
 
             sourceMap.forEach((count, srcName) => {
                 const active = selectedBankSource === srcName;
-                const safeSrc = escapeHtml(srcName);
                 html += `
                     <button type="button" onclick="selectBankSource('${escapeJsAttr(srcName)}')"
                         class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1 cursor-pointer ${
@@ -1139,12 +1091,11 @@
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
                         }">
                         <i class="fa-solid fa-folder text-[10px]"></i>
-                        <span>${safeSrc}</span>
+                        <span>${escapeHtml(srcName)}</span>
                         <span class="opacity-75">(${count})</span>
                     </button>
                 `;
             });
-
             chipsContainer.innerHTML = html;
         }
 
@@ -1160,13 +1111,10 @@
         // =========================================================================
         function getAllTagsWithCount() {
             const tagMap = new Map();
-            const scopedBank = getActiveScopedBank();
-            scopedBank.forEach(q => {
+            getActiveScopedBank().forEach(q => {
                 (q.tags || []).forEach(tag => {
                     const clean = tag.trim();
-                    if (clean) {
-                        tagMap.set(clean, (tagMap.get(clean) || 0) + 1);
-                    }
+                    if (clean) tagMap.set(clean, (tagMap.get(clean) || 0) + 1);
                 });
             });
             return Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
@@ -1177,7 +1125,7 @@
             const tagsList = getAllTagsWithCount();
 
             if (tagsList.length === 0) {
-                container.innerHTML = `<span class="text-xs text-slate-400 py-1.5 leading-relaxed">目前尚未匯入題庫，請點擊上方「上傳資料夾 / 上傳題庫檔 / 上傳圖片」開始建立。</span>`;
+                container.innerHTML = `<span class="text-xs text-slate-400 py-1.5 leading-relaxed">目前尚未匯入題庫，請點擊上方「上傳資料夾 / 多選題庫檔 / 上傳圖片」開始建立。</span>`;
                 return;
             }
 
@@ -1202,33 +1150,26 @@
         }
 
         function toggleExtractTag(tag) {
-            if (selectedExtractTags.has(tag)) {
-                selectedExtractTags.delete(tag);
-            } else {
-                selectedExtractTags.add(tag);
-            }
+            if (selectedExtractTags.has(tag)) selectedExtractTags.delete(tag);
+            else selectedExtractTags.add(tag);
             renderExtractTags();
             executeExtraction();
         }
-
         function selectAllExtractTags() {
             getAllTagsWithCount().forEach(([tag]) => selectedExtractTags.add(tag));
             renderExtractTags();
             executeExtraction();
         }
-
         function clearExtractTags() {
             selectedExtractTags.clear();
             renderExtractTags();
             executeExtraction();
         }
-
         function clearSearchKeyword() {
             document.getElementById('extract-keyword').value = '';
             document.getElementById('clear-keyword-btn').classList.add('hidden');
             executeExtraction();
         }
-
         function resetExtractFilters() {
             document.getElementById('extract-keyword').value = '';
             document.getElementById('clear-keyword-btn').classList.add('hidden');
@@ -1257,7 +1198,6 @@
                 showToast('目前題庫為空，請先上傳題庫後再使用「以圖搜題」！', 'warning');
                 return;
             }
-
             const apiKey = getActiveGeminiApiKey();
             if (!apiKey) {
                 showToast('請先點擊右上角「鑰匙圖示」設定 Gemini API 金鑰以啟用以圖搜題！', 'warning');
@@ -1294,12 +1234,7 @@
 現有題庫清單：
 ${JSON.stringify(bankSummary)}`
                             },
-                            {
-                                inlineData: {
-                                    mimeType: 'image/jpeg',
-                                    data: base64Clean
-                                }
-                            }
+                            { inlineData: { mimeType: 'image/jpeg', data: base64Clean } }
                         ]
                     }],
                     generationConfig: {
@@ -1316,31 +1251,12 @@ ${JSON.stringify(bankSummary)}`
                     }
                 };
 
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-                let response = null;
-                const delays = [1000, 2000, 4000];
-                for (let attempt = 0; attempt <= delays.length; attempt++) {
-                    response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (response.ok || attempt === delays.length) break;
-                    await new Promise(r => setTimeout(r, delays[attempt]));
-                }
-
-                if (!response || !response.ok) throw new Error('API 連線異常或金鑰無效');
-                const result = await response.json();
-                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!jsonText) throw new Error('無法取得辨識結果');
-
-                const parsed = JSON.parse(jsonText);
-                activeImageSearchQueryKeywords = (parsed.keywords || []).map(k => k.trim().toLowerCase()).filter(Boolean);
-                const validIds = (parsed.matchedIds || []).filter(id => questionBank.some(q => q.id === id));
+                const resultJson = await callGeminiJsonWithRetry(apiKey, payload);
+                activeImageSearchQueryKeywords = (resultJson.keywords || []).map(k => k.trim().toLowerCase()).filter(Boolean);
+                const validIds = (resultJson.matchedIds || []).filter(id => questionBank.some(q => q.id === id));
                 activeImageSearchMatchedIds = validIds.length > 0 ? new Set(validIds) : null;
 
-                titleEl.textContent = `圖片搜尋完成：${parsed.recognizedSummary || '已比對圖片特徵'}`;
+                titleEl.textContent = `圖片搜尋完成：${resultJson.recognizedSummary || '已比對圖片特徵'}`;
                 descEl.textContent = activeImageSearchQueryKeywords.length > 0
                     ? `比對關鍵字：${activeImageSearchQueryKeywords.join('、')}`
                     : '已完成題庫比對';
@@ -1349,8 +1265,8 @@ ${JSON.stringify(bankSummary)}`
             } catch (err) {
                 console.error(err);
                 titleEl.textContent = '圖片辨識失敗';
-                descEl.textContent = '請檢查 Gemini API 金鑰是否正確或網路連線狀態';
-                showToast('圖片搜尋辨識失敗，請確認 API 金鑰設定', 'error');
+                descEl.textContent = err.message || '請檢查 Gemini API 金鑰是否正確';
+                showToast(`圖片搜尋失敗：${err.message || '請確認 API 金鑰設定'}`, 'error');
             }
         }
 
@@ -1365,21 +1281,14 @@ ${JSON.stringify(bankSummary)}`
         function executeExtraction(notifyUser = false, scrollToResultsOnMobile = false) {
             const keywordInput = document.getElementById('extract-keyword');
             const keyword = keywordInput.value.trim().toLowerCase();
-            const clearKwBtn = document.getElementById('clear-keyword-btn');
-            if (keyword) {
-                clearKwBtn.classList.remove('hidden');
-            } else {
-                clearKwBtn.classList.add('hidden');
-            }
-
+            document.getElementById('clear-keyword-btn').classList.toggle('hidden', !keyword);
             const onlyImages = document.getElementById('extract-only-images').checked;
 
-            let filtered = getActiveScopedBank().filter(q => {
+            const filtered = getActiveScopedBank().filter(q => {
                 if (selectedExtractTags.size > 0) {
                     const hasMatchingTag = (q.tags || []).some(t => selectedExtractTags.has(t.trim()));
                     if (!hasMatchingTag) return false;
                 }
-
                 if (keyword) {
                     const inQuestion = (q.question || '').toLowerCase().includes(keyword);
                     const inAnswer = (q.answer || '').toLowerCase().includes(keyword);
@@ -1387,18 +1296,13 @@ ${JSON.stringify(bankSummary)}`
                     const inSource = (q.sourceBank || '').toLowerCase().includes(keyword);
                     if (!inQuestion && !inAnswer && !inTags && !inSource) return false;
                 }
-
                 if (activeImageSearchMatchedIds || activeImageSearchQueryKeywords.length > 0) {
                     const idMatched = activeImageSearchMatchedIds ? activeImageSearchMatchedIds.has(q.id) : false;
                     const textBlob = `${q.question || ''} ${q.answer || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
                     const kwMatched = activeImageSearchQueryKeywords.some(kw => textBlob.includes(kw));
                     if (!idMatched && !kwMatched) return false;
                 }
-
-                if (onlyImages && !q.image) {
-                    return false;
-                }
-
+                if (onlyImages && !q.image) return false;
                 return true;
             });
 
@@ -1415,15 +1319,9 @@ ${JSON.stringify(bankSummary)}`
             document.getElementById('extracted-scope-label').textContent =
                 scopeParts.length > 0 ? `範圍：${scopeParts.join(' + ')}` : '範圍：全部題庫';
 
-            if (notifyUser) {
-                showToast(`已成功為您抓出全部 ${filtered.length} 道符合題目！`, 'success');
-            }
-
+            if (notifyUser) showToast(`已成功為您抓出全部 ${filtered.length} 道符合題目！`, 'success');
             if (scrollToResultsOnMobile && window.innerWidth < 1024) {
-                const target = document.getElementById('extracted-results-section');
-                if (target) {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+                document.getElementById('extracted-results-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }
 
@@ -1543,38 +1441,29 @@ ${JSON.stringify(bankSummary)}`
             const box = document.getElementById(boxId);
             if (!box) return;
             const isHidden = box.classList.contains('hidden');
-            if (isHidden) {
-                box.classList.remove('hidden');
-                btnEl.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> 隱藏答案';
-            } else {
-                box.classList.add('hidden');
-                btnEl.innerHTML = '<i class="fa-solid fa-eye mr-1"></i> 顯示答案';
-            }
+            box.classList.toggle('hidden', !isHidden);
+            btnEl.innerHTML = isHidden
+                ? '<i class="fa-solid fa-eye-slash mr-1"></i> 隱藏答案'
+                : '<i class="fa-solid fa-eye mr-1"></i> 顯示答案';
         }
 
         // =========================================================================
-        // 5. 複製考卷與列印功能
+        // 5. 複製考卷功能
         // =========================================================================
         async function copyExtractedExam(includeAnswers) {
             if (currentExtractedList.length === 0) {
                 showToast('目前沒有可複製的題目！', 'warning');
                 return;
             }
-
             const lines = currentExtractedList.map((item, i) => {
                 let block = `${i + 1}. [${(item.tags || []).join(', ')}]\n${item.question}`;
-                if (item.image) {
-                    block += `\n[附圖題]`;
-                }
+                if (item.image) block += `\n[附圖題]`;
                 if (includeAnswers) {
                     block += `\n【答案】：${item.answer}`;
-                    if (item.explanation) {
-                        block += `\n【解析】：${item.explanation}`;
-                    }
+                    if (item.explanation) block += `\n【解析】：${item.explanation}`;
                 }
                 return block;
             });
-
             const fullText = lines.join('\n\n----------------------------------------\n\n');
 
             try {
@@ -1594,19 +1483,14 @@ ${JSON.stringify(bankSummary)}`
         }
 
         // =========================================================================
-        // 6. 主畫面直接上傳資料夾、題庫檔、圖片與快速輸入
+        // 6. 資料夾、多檔排程、長篇 PDF/Word 分段與掃描 PDF 轉圖解析引擎
         // =========================================================================
         function toggleQuickFeedDrawer() {
             const drawer = document.getElementById('quick-feed-drawer');
             const chevron = document.getElementById('quick-feed-chevron');
             const isHidden = drawer.classList.contains('hidden');
-            if (isHidden) {
-                drawer.classList.remove('hidden');
-                chevron.style.transform = 'rotate(180deg)';
-            } else {
-                drawer.classList.add('hidden');
-                chevron.style.transform = 'rotate(0deg)';
-            }
+            drawer.classList.toggle('hidden', !isHidden);
+            chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
         }
 
         async function handleQuickFeedImageChange(event) {
@@ -1634,16 +1518,11 @@ ${JSON.stringify(bankSummary)}`
             const tagsRaw = document.getElementById('qf-tags').value.trim();
             const qText = document.getElementById('qf-question').value.trim();
             const aText = document.getElementById('qf-answer').value.trim();
-
             if (!qText || !aText) {
                 showToast('請輸入「題目」與「標準答案」！', 'warning');
                 return;
             }
-
-            const tags = tagsRaw
-                ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                : ['快速新增'];
-
+            const tags = tagsRaw ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean) : ['快速新增'];
             questionBank.unshift({
                 id: 'qf-' + Date.now(),
                 sourceBank: tags[0] || '快速建立題庫',
@@ -1654,18 +1533,14 @@ ${JSON.stringify(bankSummary)}`
                 image: quickFeedImageBase64,
                 createdAt: Date.now()
             });
-
             saveQuestionsToStorage();
             refreshAllUI();
-
             tags.forEach(t => selectedExtractTags.add(t));
             renderExtractTags();
             executeExtraction();
-
             document.getElementById('qf-question').value = '';
             document.getElementById('qf-answer').value = '';
             clearQuickFeedImage();
-
             showToast('已存入題庫並自動依該範圍抓出題目！', 'success');
         }
 
@@ -1673,43 +1548,49 @@ ${JSON.stringify(bankSummary)}`
             const tagsRaw = document.getElementById('qf-tags').value.trim();
             const qText = document.getElementById('qf-question').value.trim();
             const imgData = quickFeedImageBase64;
-
             if (!qText && !imgData) {
                 showToast('請先輸入題目文字或附加考題圖片！', 'warning');
                 return;
             }
-
-            showToast('AI 正在自動解析您的題目與答案（並保留附圖）...', 'info');
-            await callGeminiParseAndImport(qText, imgData ? [imgData] : [], tagsRaw, Boolean(imgData));
-            document.getElementById('qf-question').value = '';
-            document.getElementById('qf-answer').value = '';
-            clearQuickFeedImage();
+            updateBatchProgress(true, 'AI 正在解析貼上的題目...', '請稍候...', 40);
+            try {
+                const res = await callGeminiParseAndImport(qText, imgData ? [imgData] : [], tagsRaw, Boolean(imgData), '', false);
+                if (res.addedCount > 0) {
+                    document.getElementById('qf-question').value = '';
+                    document.getElementById('qf-answer').value = '';
+                    clearQuickFeedImage();
+                }
+            } finally {
+                updateBatchProgress(false);
+            }
         }
 
         async function handleMainDirectBankUpload(event) {
             const files = Array.from(event.target.files || []);
-            if (files.length === 0) return;
-            for (const file of files) {
-                await importBankFileUnified(file);
-            }
             event.target.value = '';
+            if (files.length === 0) return;
+            await processMultipleFilesBatch(files, files.length > 1 ? '批次匯入題庫' : '');
         }
 
         async function handleMainDirectFolderUpload(event) {
             const files = Array.from(event.target.files || []);
-            if (files.length === 0) return;
-            await processUploadedFolderFiles(files);
             event.target.value = '';
+            if (files.length === 0) {
+                showToast('未選取到任何檔案，若資料夾內檔案無法被選取，請改點「多選題庫檔」。', 'warning');
+                return;
+            }
+            await processUploadedFolderFiles(files);
         }
 
         async function processUploadedFolderFiles(files) {
             const validFiles = files.filter(f => {
-                if (f.name.startsWith('.')) return false;
-                return f.type.startsWith('image/') || /\.(pdf|docx|doc|json|txt|csv)$/i.test(f.name);
+                const name = f.name || '';
+                if (!name || name.startsWith('.') || name.startsWith('~$')) return false;
+                return (f.type && f.type.startsWith('image/')) || /\.(pdf|docx|doc|json|txt|csv)$/i.test(name);
             });
 
             if (validFiles.length === 0) {
-                showToast('資料夾內沒有找到支援的檔案（PDF、Word、圖片、TXT、JSON、CSV）！', 'warning');
+                showToast('資料夾內沒有找到支援的檔案（PDF、Word .docx、圖片、TXT、JSON、CSV）！', 'warning');
                 return;
             }
 
@@ -1718,42 +1599,115 @@ ${JSON.stringify(bankSummary)}`
                 ? firstRelPath.split('/')[0].trim()
                 : '資料夾匯入題庫';
 
-            showToast(`正在掃描資料夾「${rootFolderName}」（共 ${validFiles.length} 個檔案）...`, 'info');
+            await processMultipleFilesBatch(validFiles, rootFolderName);
+        }
 
-            let processedFilesCount = 0;
-            const folderAllTags = new Set();
+        // 核心：排程依序處理資料夾或複選的多個檔案（絕不靜音吞錯）
+        async function processMultipleFilesBatch(files, overrideRootBankName = '') {
+            const validFiles = files.filter(f => {
+                const name = f.name || '';
+                if (!name || name.startsWith('.') || name.startsWith('~$')) return false;
+                return (f.type && f.type.startsWith('image/')) || /\.(pdf|docx|doc|json|txt|csv)$/i.test(name);
+            });
 
-            for (const file of validFiles) {
+            if (validFiles.length === 0) {
+                showToast('沒有找到可讀取的題庫檔案（支援 PDF、Word .docx、圖片、TXT、JSON、CSV）。', 'warning');
+                return;
+            }
+
+            // 檢查是否需要 API Key
+            const needsAi = validFiles.some(f => (f.type && f.type.startsWith('image/')) || /\.(pdf|docx)$/i.test(f.name));
+            if (needsAi && !getActiveGeminiApiKey()) {
+                showToast('資料夾內含 PDF / Word / 圖片，請先設定 Gemini API 金鑰！', 'warning');
+                openApiKeyModal();
+                return;
+            }
+
+            const bankName = overrideRootBankName || validFiles[0].name.replace(/\.[^/.]+$/, '').trim() || '匯入題庫';
+            let totalAddedQuestions = 0;
+            let successFileCount = 0;
+            const failedReasons = [];
+            const collectedTags = new Set();
+
+            updateBatchProgress(true, `準備處理共 ${validFiles.length} 個檔案...`, '初始化讀取引擎...', 5);
+
+            for (let i = 0; i < validFiles.length; i++) {
+                const file = validFiles[i];
                 const relPath = file.webkitRelativePath || file.name;
                 const pathParts = relPath.split('/').map(p => p.trim()).filter(Boolean);
                 const subFolders = pathParts.length > 2 ? pathParts.slice(1, -1) : [];
                 const cleanFileName = file.name.replace(/\.[^/.]+$/, '').trim();
                 const fileContextTags = subFolders.length > 0 ? subFolders : [cleanFileName];
-                fileContextTags.forEach(t => folderAllTags.add(t));
 
-                if (file.type.startsWith('image/')) {
-                    const base64 = await compressImageFile(file, 1100, 0.85);
-                    const tags = await callGeminiParseAndImport('', [base64], fileContextTags.join(', '), true, rootFolderName, true);
-                    tags.forEach(t => folderAllTags.add(t));
-                    processedFilesCount++;
-                } else {
-                    const tags = await importBankFileUnified(file, {
-                        overrideBankName: rootFolderName,
-                        extraFolderTags: fileContextTags,
-                        silent: true
-                    });
-                    (tags || []).forEach(t => folderAllTags.add(t));
-                    processedFilesCount++;
+                const basePct = Math.round((i / validFiles.length) * 100);
+                updateBatchProgress(
+                    true,
+                    `正在處理第 ${i + 1} / ${validFiles.length} 個檔案`,
+                    `檔案：${file.name}`,
+                    basePct
+                );
+
+                try {
+                    if (file.name.toLowerCase().endsWith('.doc') && !file.name.toLowerCase().endsWith('.docx')) {
+                        failedReasons.push(`${file.name}（舊版 .doc 格式不支援，請用 Word 另存為 .docx）`);
+                        continue;
+                    }
+
+                    if (file.type && file.type.startsWith('image/')) {
+                        const base64 = await compressImageFile(file, 1100, 0.85);
+                        const res = await callGeminiParseAndImport('', [base64], fileContextTags.join(', '), true, bankName, true);
+                        if (res.addedCount > 0) {
+                            totalAddedQuestions += res.addedCount;
+                            successFileCount++;
+                            res.tags.forEach(t => collectedTags.add(t));
+                        } else {
+                            failedReasons.push(`${file.name}（${res.error || '未辨識出題目'}）`);
+                        }
+                    } else {
+                        const res = await importBankFileUnified(file, {
+                            overrideBankName: bankName,
+                            extraFolderTags: fileContextTags,
+                            silent: true,
+                            onChunkProgress: (chunkMsg, subRatio) => {
+                                const fileSpan = 100 / validFiles.length;
+                                updateBatchProgress(
+                                    true,
+                                    `第 ${i + 1} / ${validFiles.length} 份：${file.name}`,
+                                    chunkMsg,
+                                    basePct + fileSpan * subRatio
+                                );
+                            }
+                        });
+                        if (res.addedCount > 0) {
+                            totalAddedQuestions += res.addedCount;
+                            successFileCount++;
+                            res.tags.forEach(t => collectedTags.add(t));
+                        } else {
+                            failedReasons.push(`${file.name}（${res.error || '未萃取出題目'}）`);
+                        }
+                    }
+                } catch (err) {
+                    failedReasons.push(`${file.name}（${err.message || '讀取失敗'}）`);
                 }
             }
 
-            if (processedFilesCount > 0) {
-                selectedBankSource = rootFolderName;
-                selectedExtractTags = new Set(folderAllTags);
+            updateBatchProgress(false);
+
+            if (totalAddedQuestions > 0) {
+                selectedBankSource = bankName;
+                selectedExtractTags = new Set(collectedTags);
                 saveQuestionsToStorage();
                 refreshAllUI();
-                executeExtraction();
-                showToast(`資料夾「${rootFolderName}」已全部載入（處理 ${processedFilesCount} 個檔案），已抓出全部題目！`, 'success');
+                executeExtraction(false, true);
+
+                let msg = `完成！從 ${successFileCount} 個檔案共匯入 ${totalAddedQuestions} 道題目！`;
+                if (failedReasons.length > 0) {
+                    msg += `（另有 ${failedReasons.length} 檔略過：${failedReasons[0]}）`;
+                }
+                showToast(msg, 'success');
+            } else {
+                const reasonText = failedReasons.length > 0 ? failedReasons.slice(0, 2).join('；') : '無法從檔案中解析出有效題目';
+                showToast(`匯入失敗：${reasonText}`, 'error');
             }
         }
 
@@ -1774,9 +1728,8 @@ ${JSON.stringify(bankSummary)}`
                 const allEntries = [];
                 const readBatch = () => new Promise((resolve) => {
                     dirReader.readEntries(async (entries) => {
-                        if (!entries.length) {
-                            resolve();
-                        } else {
+                        if (!entries.length) resolve();
+                        else {
                             allEntries.push(...entries);
                             await readBatch();
                             resolve();
@@ -1797,16 +1750,12 @@ ${JSON.stringify(bankSummary)}`
 
         function handleMainCardDragOver(event) {
             event.preventDefault();
-            const card = document.getElementById('main-extract-control-card');
-            card.classList.add('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
+            document.getElementById('main-extract-control-card').classList.add('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
         }
-
         function handleMainCardDragLeave(event) {
             event.preventDefault();
-            const card = document.getElementById('main-extract-control-card');
-            card.classList.remove('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
+            document.getElementById('main-extract-control-card').classList.remove('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
         }
-
         async function handleMainCardDrop(event) {
             event.preventDefault();
             handleMainCardDragLeave(event);
@@ -1828,15 +1777,13 @@ ${JSON.stringify(bankSummary)}`
             const files = Array.from(event.dataTransfer?.files || []);
             if (files.length === 0) return;
 
-            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+            const imageFiles = files.filter(f => f.type && f.type.startsWith('image/'));
             const bankFiles = files.filter(f => /\.(pdf|docx|doc|json|txt|csv)$/i.test(f.name));
 
-            if (imageFiles.length > 0) {
+            if (imageFiles.length > 0 && bankFiles.length === 0) {
                 await openMainImageActionModalWithFiles(imageFiles);
-            } else if (bankFiles.length > 0) {
-                for (const bf of bankFiles) {
-                    await importBankFileUnified(bf);
-                }
+            } else if (bankFiles.length > 0 || imageFiles.length > 0) {
+                await processMultipleFilesBatch(files, files.length > 1 ? '拖曳匯入題庫' : '');
             } else {
                 showToast('不支援的格式，請拖曳資料夾、圖片或 PDF / Word / JSON / TXT / CSV 題庫檔！', 'warning');
             }
@@ -1844,9 +1791,9 @@ ${JSON.stringify(bankSummary)}`
 
         async function handleMainDirectImageUpload(event) {
             const files = Array.from(event.target.files || []);
+            event.target.value = '';
             if (files.length === 0) return;
             await openMainImageActionModalWithFiles(files);
-            event.target.value = '';
         }
 
         async function openMainImageActionModalWithFiles(imageFiles) {
@@ -1875,27 +1822,40 @@ ${JSON.stringify(bankSummary)}`
             document.getElementById('main-image-action-modal').classList.add('hidden');
             pendingMainModalImages = [];
         }
-
         function toggleModalManualForm() {
-            const form = document.getElementById('modal-manual-q-form');
-            form.classList.toggle('hidden');
+            document.getElementById('modal-manual-q-form').classList.toggle('hidden');
         }
-
         async function confirmMainModalImageSearch() {
             if (pendingMainModalImages.length === 0) return;
             const targetImg = pendingMainModalImages[0];
             closeMainImageActionModal();
             await runImageSearchWithBase64(targetImg);
         }
-
         async function confirmMainModalAiExtract() {
             if (pendingMainModalImages.length === 0) return;
             const tagsRaw = document.getElementById('modal-image-tags-input').value.trim();
             const imagesCopy = [...pendingMainModalImages];
             closeMainImageActionModal();
-            showToast(`正在使用 AI 辨識 ${imagesCopy.length} 張圖片中的題目與答案（並保留原圖）...`, 'info');
+
+            updateBatchProgress(true, `正在辨識 ${imagesCopy.length} 張考題圖片...`, '準備送交 AI 辨識...', 10);
+            let totalAdded = 0;
+            const tagsSet = new Set();
             for (let i = 0; i < imagesCopy.length; i++) {
-                await callGeminiParseAndImport('', [imagesCopy[i]], tagsRaw, true, '', i < imagesCopy.length - 1);
+                updateBatchProgress(true, `正在辨識第 ${i + 1} / ${imagesCopy.length} 張圖片...`, '萃取題目、選項與標準答案...', ((i + 0.5) / imagesCopy.length) * 100);
+                const res = await callGeminiParseAndImport('', [imagesCopy[i]], tagsRaw, true, '', true);
+                totalAdded += res.addedCount;
+                res.tags.forEach(t => tagsSet.add(t));
+            }
+            updateBatchProgress(false);
+
+            if (totalAdded > 0) {
+                selectedExtractTags = tagsSet;
+                saveQuestionsToStorage();
+                refreshAllUI();
+                executeExtraction(false, true);
+                showToast(`已從圖片成功辨識並匯入 ${totalAdded} 道題目！`, 'success');
+            } else {
+                showToast('圖片辨識未找到題目，請確認 Gemini API 金鑰設定或圖片清晰度。', 'error');
             }
         }
 
@@ -1910,11 +1870,7 @@ ${JSON.stringify(bankSummary)}`
                 showToast('請填寫這張圖片的「題目內容」與「標準答案」！', 'warning');
                 return;
             }
-
-            const tags = tagsRaw
-                ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                : ['圖片題庫'];
-
+            const tags = tagsRaw ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean) : ['圖片題庫'];
             pendingMainModalImages.forEach((imgData, idx) => {
                 questionBank.unshift({
                     id: 'imgq-' + Date.now() + '-' + idx,
@@ -1927,7 +1883,6 @@ ${JSON.stringify(bankSummary)}`
                     createdAt: Date.now()
                 });
             });
-
             saveQuestionsToStorage();
             refreshAllUI();
             tags.forEach(t => selectedExtractTags.add(t));
@@ -1940,16 +1895,10 @@ ${JSON.stringify(bankSummary)}`
         function detectAutoTagsFromText(text, fallbackTag) {
             const detected = new Set();
             const chapterMatches = text.match(/第[一二三四五六七八九十百0-9]+[章節單元篇回]/g);
-            if (chapterMatches) {
-                chapterMatches.slice(0, 2).forEach(m => detected.add(m));
-            }
+            if (chapterMatches) chapterMatches.slice(0, 2).forEach(m => detected.add(m));
             const bracketMatch = text.match(/^[\[【]([^\]】]{2,15})[\]】]/);
-            if (bracketMatch) {
-                detected.add(bracketMatch[1].trim());
-            }
-            if (detected.size === 0 && fallbackTag) {
-                detected.add(fallbackTag);
-            }
+            if (bracketMatch) detected.add(bracketMatch[1].trim());
+            if (detected.size === 0 && fallbackTag) detected.add(fallbackTag);
             return Array.from(detected);
         }
 
@@ -1959,66 +1908,61 @@ ${JSON.stringify(bankSummary)}`
             let inQuotes = false;
             for (let i = 0; i < line.length; i++) {
                 const ch = line[i];
-                if (ch === '"') {
-                    inQuotes = !inQuotes;
-                } else if (ch === ',' && !inQuotes) {
-                    result.push(current.trim());
-                    current = '';
-                } else {
-                    current += ch;
-                }
+                if (ch === '"') inQuotes = !inQuotes;
+                else if (ch === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+                else current += ch;
             }
             result.push(current.trim());
             return result;
         }
 
-        async function extractContentFromPdfFile(file) {
-            if (!window.pdfjsLib) {
-                throw new Error('PDF 解析元件尚未載入完成，請稍後再試');
-            }
+        // 強化版 PDF 讀取：支援長文件自動分批 + 純掃描圖片頁自動截圖辨識
+        async function extractContentFromPdfFile(file, onProgress = null) {
+            if (!window.pdfjsLib) throw new Error('PDF 解析元件尚未載入完成，請稍後再試');
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            let fullText = '';
-            const pageSnapshots = {};
-            const maxPages = Math.min(pdf.numPages, 40);
+            const totalPages = Math.min(pdf.numPages, 60);
 
-            for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+            const pageRecords = [];
+            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                if (onProgress) onProgress(`正在讀取 PDF 第 ${pageNum}/${totalPages} 頁...`, (pageNum / totalPages) * 0.25);
                 const page = await pdf.getPage(pageNum);
                 const textContent = await page.getTextContent();
-                const pageStr = textContent.items.map(item => item.str).join(' ');
+                const pageStr = textContent.items.map(item => item.str).join(' ').trim();
 
                 let hasEmbeddedImage = false;
                 try {
                     const opList = await page.getOperatorList();
                     const OPS = window.pdfjsLib.OPS;
-                    hasEmbeddedImage = opList.fnArray.some(
-                        fn => fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject
-                    );
+                    hasEmbeddedImage = opList.fnArray.some(fn => fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject);
                 } catch (e) {}
 
-                if (hasEmbeddedImage) {
+                let snapshot = '';
+                // 如果是純掃描頁面（文字極少）或頁面內含圖片，渲染頁面截圖
+                if (pageStr.length < 25 || hasEmbeddedImage) {
                     try {
-                        const viewport = page.getViewport({ scale: 1.3 });
+                        const viewport = page.getViewport({ scale: 1.25 });
                         const canvas = document.createElement('canvas');
                         canvas.width = viewport.width;
                         canvas.height = viewport.height;
                         const ctx = canvas.getContext('2d');
                         await page.render({ canvasContext: ctx, viewport }).promise;
-                        pageSnapshots[pageNum] = canvas.toDataURL('image/jpeg', 0.8);
+                        snapshot = canvas.toDataURL('image/jpeg', 0.78);
                     } catch (e) {}
                 }
 
-                if (pageStr.trim()) {
-                    fullText += `\n--- [PAGE_${pageNum}] ${hasEmbeddedImage ? '(此頁含圖表)' : ''} ---\n${pageStr}\n`;
-                }
+                pageRecords.push({
+                    pageNum,
+                    text: pageStr,
+                    isScannedPage: pageStr.length < 25 && Boolean(snapshot),
+                    snapshot
+                });
             }
-            return { fullText: fullText.trim(), pageSnapshots };
+            return pageRecords;
         }
 
         async function extractContentFromDocxFile(file) {
-            if (!window.mammoth) {
-                throw new Error('Word 解析元件尚未載入完成，請稍後再試');
-            }
+            if (!window.mammoth) throw new Error('Word 解析元件尚未載入完成，請稍後再試');
             const arrayBuffer = await file.arrayBuffer();
             const extractedImages = [];
 
@@ -2046,189 +1990,249 @@ ${JSON.stringify(bankSummary)}`
             return { fullText: plainTextWithMarkers, extractedImages };
         }
 
+        // 將長文字自動切分為每段約 3200 字的區塊（避免 AI 單次輸出截斷）
+        function splitTextIntoChunks(text, maxChars = 3200) {
+            if (text.length <= maxChars) return [text];
+            const chunks = [];
+            const paragraphs = text.split(/\n+/);
+            let current = '';
+            for (const p of paragraphs) {
+                if ((current.length + p.length + 1) > maxChars && current.length > 0) {
+                    chunks.push(current.trim());
+                    current = p;
+                } else {
+                    current += (current ? '\n' : '') + p;
+                }
+            }
+            if (current.trim()) chunks.push(current.trim());
+            return chunks;
+        }
+
         async function importBankFileUnified(file, options = {}) {
-            const { overrideBankName = '', extraFolderTags = [], silent = false } = options;
+            const { overrideBankName = '', extraFolderTags = [], silent = false, onChunkProgress = null } = options;
             const fileName = file.name.toLowerCase();
             const cleanBankName = overrideBankName || file.name.replace(/\.[^/.]+$/, '').trim() || file.name;
             const folderTagsPrefix = Array.isArray(extraFolderTags) ? extraFolderTags.filter(Boolean) : [];
 
-            if (fileName.endsWith('.pdf')) {
-                if (!silent) showToast(`正在讀取 PDF 文件「${file.name}」並交由 AI 智慧解析題庫...`, 'info');
-                try {
-                    const { fullText, pageSnapshots } = await extractContentFromPdfFile(file);
-                    if (!fullText) {
-                        if (!silent) showToast('此 PDF 似乎是純掃描圖片檔（無內嵌文字），請截圖後使用「上傳圖片」辨識！', 'warning');
-                        return [];
-                    }
-                    return await callGeminiParseAndImport(
-                        fullText,
-                        [],
-                        folderTagsPrefix.join(', '),
-                        false,
-                        cleanBankName,
-                        silent,
-                        { pdfPageSnapshots: pageSnapshots }
-                    );
-                } catch (err) {
-                    console.error(err);
-                    if (!silent) showToast(`PDF 讀取失敗：${err.message || '請確認檔案未加密'}`, 'error');
-                    return [];
-                }
+            if (!silent) {
+                updateBatchProgress(true, `正在讀取檔案：${file.name}`, '分析文件結構...', 10);
             }
 
-            if (fileName.endsWith('.docx') || fileName.endsWith('.doc')) {
-                if (!silent) {
-                    showToast(`正在讀取 Word 文件「${file.name}」並解析題目與附圖...`, 'info');
+            try {
+                // 1. PDF 檔案處理（每 3 頁一批分段解析 + 掃描頁自動轉圖辨識）
+                if (fileName.endsWith('.pdf')) {
+                    const pageRecords = await extractContentFromPdfFile(file, onChunkProgress);
+                    if (pageRecords.length === 0) {
+                        if (!silent) updateBatchProgress(false);
+                        return { addedCount: 0, tags: [], error: 'PDF 內容為空' };
+                    }
+
+                    const PAGES_PER_BATCH = 3;
+                    const totalBatches = Math.ceil(pageRecords.length / PAGES_PER_BATCH);
+                    let totalAdded = 0;
+                    const allTags = new Set(folderTagsPrefix);
+                    let lastError = '';
+
+                    for (let b = 0; b < totalBatches; b++) {
+                        const batchPages = pageRecords.slice(b * PAGES_PER_BATCH, (b + 1) * PAGES_PER_BATCH);
+                        const ratio = 0.25 + ((b + 0.5) / totalBatches) * 0.75;
+                        const progressMsg = `AI 正在解析第 ${b + 1}/${totalBatches} 批次（頁碼 ${batchPages[0].pageNum}~${batchPages[batchPages.length - 1].pageNum}）...`;
+                        if (onChunkProgress) onChunkProgress(progressMsg, ratio);
+                        else if (!silent) updateBatchProgress(true, file.name, progressMsg, ratio * 100);
+
+                        let batchText = '';
+                        const batchSnapshots = {};
+                        const scannedImagesForBatch = [];
+
+                        batchPages.forEach(p => {
+                            if (p.snapshot) batchSnapshots[p.pageNum] = p.snapshot;
+                            if (p.isScannedPage && p.snapshot) {
+                                scannedImagesForBatch.push(p.snapshot);
+                                batchText += `\n--- [PAGE_${p.pageNum}] (純掃描圖片頁，請直接辨識附圖文字) ---\n`;
+                            } else if (p.text) {
+                                batchText += `\n--- [PAGE_${p.pageNum}] ${p.snapshot ? '(此頁含圖表)' : ''} ---\n${p.text}\n`;
+                            }
+                        });
+
+                        const res = await callGeminiParseAndImport(
+                            batchText.trim(),
+                            scannedImagesForBatch,
+                            folderTagsPrefix.join(', '),
+                            false,
+                            cleanBankName,
+                            true,
+                            { pdfPageSnapshots: batchSnapshots }
+                        );
+                        totalAdded += res.addedCount;
+                        res.tags.forEach(t => allTags.add(t));
+                        if (res.error) lastError = res.error;
+                    }
+
+                    if (!silent) {
+                        updateBatchProgress(false);
+                        if (totalAdded > 0) activateUploadedBank(cleanBankName, allTags, totalAdded);
+                        else showToast(`PDF 解析失敗：${lastError || '未找到題目內容'}`, 'error');
+                    }
+                    return { addedCount: totalAdded, tags: Array.from(allTags), error: lastError };
                 }
-                try {
+
+                // 2. Word (.docx) 檔案處理（長文自動分段解析 + 保留內嵌圖片）
+                if (fileName.endsWith('.docx')) {
+                    if (onChunkProgress) onChunkProgress('正在萃取 Word 文字與內嵌圖片...', 0.2);
                     const { fullText, extractedImages } = await extractContentFromDocxFile(file);
                     if (!fullText) {
-                        if (!silent) showToast('無法從此 Word 檔案讀取到文字內容，請確認檔案為標準 .docx 格式。', 'warning');
-                        return [];
+                        if (!silent) updateBatchProgress(false);
+                        return { addedCount: 0, tags: [], error: 'Word 檔案內無可讀取文字' };
                     }
-                    return await callGeminiParseAndImport(
-                        fullText,
-                        [],
-                        folderTagsPrefix.join(', '),
-                        false,
-                        cleanBankName,
-                        silent,
-                        { docxImages: extractedImages }
-                    );
-                } catch (err) {
-                    console.error(err);
-                    if (!silent) showToast('Word 文件解析失敗，請將檔案另存為 .docx 或 .pdf 後再試！', 'error');
-                    return [];
+
+                    const chunks = splitTextIntoChunks(fullText, 3200);
+                    let totalAdded = 0;
+                    const allTags = new Set(folderTagsPrefix);
+                    let lastError = '';
+
+                    for (let c = 0; c < chunks.length; c++) {
+                        const ratio = 0.2 + ((c + 0.5) / chunks.length) * 0.8;
+                        const progressMsg = `AI 正在解析 Word 第 ${c + 1}/${chunks.length} 段落...`;
+                        if (onChunkProgress) onChunkProgress(progressMsg, ratio);
+                        else if (!silent) updateBatchProgress(true, file.name, progressMsg, ratio * 100);
+
+                        const res = await callGeminiParseAndImport(
+                            chunks[c],
+                            [],
+                            folderTagsPrefix.join(', '),
+                            false,
+                            cleanBankName,
+                            true,
+                            { docxImages: extractedImages }
+                        );
+                        totalAdded += res.addedCount;
+                        res.tags.forEach(t => allTags.add(t));
+                        if (res.error) lastError = res.error;
+                    }
+
+                    if (!silent) {
+                        updateBatchProgress(false);
+                        if (totalAdded > 0) activateUploadedBank(cleanBankName, allTags, totalAdded);
+                        else showToast(`Word 解析失敗：${lastError || '未找到題目內容'}`, 'error');
+                    }
+                    return { addedCount: totalAdded, tags: Array.from(allTags), error: lastError };
                 }
-            }
 
-            return new Promise((resolve) => {
-                const reader = new FileReader();
+                // 3. JSON / CSV / TXT 本地快速解析
+                const content = await file.text();
+                let added = 0;
+                const importedTags = new Set(folderTagsPrefix);
 
-                reader.onload = (e) => {
-                    const content = e.target.result;
-                    if (fileName.endsWith('.json')) {
-                        try {
-                            const parsed = JSON.parse(content);
-                            if (!Array.isArray(parsed)) throw new Error('JSON 格式錯誤');
-                            let added = 0;
-                            const importedTags = new Set(folderTagsPrefix);
-                            parsed.forEach(item => {
-                                if (item.question && item.answer) {
-                                    const baseTags = Array.isArray(item.tags) && item.tags.length > 0
-                                        ? item.tags.map(t => String(t).trim()).filter(Boolean)
-                                        : detectAutoTagsFromText(String(item.question), cleanBankName);
-                                    const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                                    mergedTags.forEach(t => importedTags.add(t));
-                                    questionBank.unshift({
-                                        id: 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                        sourceBank: overrideBankName || item.sourceBank || cleanBankName,
-                                        tags: mergedTags,
-                                        question: String(item.question),
-                                        answer: String(item.answer),
-                                        explanation: item.explanation ? String(item.explanation) : '',
-                                        image: item.image || '',
-                                        createdAt: item.createdAt || Date.now()
-                                    });
-                                    added++;
-                                }
+                if (fileName.endsWith('.json')) {
+                    const parsed = JSON.parse(content);
+                    if (!Array.isArray(parsed)) throw new Error('JSON 陣列格式錯誤');
+                    parsed.forEach(item => {
+                        if (item.question && item.answer) {
+                            const baseTags = Array.isArray(item.tags) && item.tags.length > 0
+                                ? item.tags.map(t => String(t).trim()).filter(Boolean)
+                                : detectAutoTagsFromText(String(item.question), cleanBankName);
+                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                            mergedTags.forEach(t => importedTags.add(t));
+                            questionBank.unshift({
+                                id: 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                sourceBank: overrideBankName || item.sourceBank || cleanBankName,
+                                tags: mergedTags,
+                                question: String(item.question),
+                                answer: String(item.answer),
+                                explanation: item.explanation ? String(item.explanation) : '',
+                                image: item.image || '',
+                                createdAt: item.createdAt || Date.now()
                             });
-                            if (added === 0) throw new Error('無有效題目');
-                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
-                            resolve(Array.from(importedTags));
-                        } catch (err) {
-                            if (!silent) showToast('JSON 題庫格式錯誤，請確認檔案內容。', 'error');
-                            resolve([]);
+                            added++;
                         }
-                    } else if (fileName.endsWith('.csv')) {
-                        const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                        let added = 0;
-                        const importedTags = new Set(folderTagsPrefix);
-                        lines.forEach((line, idx) => {
-                            const cols = parseCsvLine(line);
-                            if (idx === 0 && (cols[0]?.includes('標籤') || cols[1]?.includes('題目'))) return;
-                            if (cols.length >= 3 && cols[1] && cols[2]) {
-                                const baseTags = cols[0]
-                                    ? cols[0].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                                    : detectAutoTagsFromText(cols[1], cleanBankName);
-                                const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                                mergedTags.forEach(t => importedTags.add(t));
-                                questionBank.unshift({
-                                    id: 'csv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                    sourceBank: cleanBankName,
-                                    tags: mergedTags,
-                                    question: cols[1].replace(/\\n/g, '\n'),
-                                    answer: cols[2],
-                                    explanation: cols[3] ? cols[3].replace(/\\n/g, '\n') : '',
-                                    image: cols[4] && cols[4].startsWith('data:image') ? cols[4] : '',
-                                    createdAt: Date.now()
-                                });
-                                added++;
-                            }
-                        });
-                        if (added > 0) {
-                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
-                            resolve(Array.from(importedTags));
-                        } else {
-                            if (!silent) showToast('CSV 無法解析，格式需為：標籤,題目,答案,詳解', 'error');
-                            resolve([]);
+                    });
+                } else if (fileName.endsWith('.csv')) {
+                    const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    lines.forEach((line, idx) => {
+                        const cols = parseCsvLine(line);
+                        if (idx === 0 && (cols[0]?.includes('標籤') || cols[1]?.includes('題目'))) return;
+                        if (cols.length >= 3 && cols[1] && cols[2]) {
+                            const baseTags = cols[0]
+                                ? cols[0].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                                : detectAutoTagsFromText(cols[1], cleanBankName);
+                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                            mergedTags.forEach(t => importedTags.add(t));
+                            questionBank.unshift({
+                                id: 'csv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                sourceBank: cleanBankName,
+                                tags: mergedTags,
+                                question: cols[1].replace(/\\n/g, '\n'),
+                                answer: cols[2],
+                                explanation: cols[3] ? cols[3].replace(/\\n/g, '\n') : '',
+                                image: cols[4] && cols[4].startsWith('data:image') ? cols[4] : '',
+                                createdAt: Date.now()
+                            });
+                            added++;
                         }
-                    } else {
-                        const blocks = content.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
-                        let added = 0;
-                        const importedTags = new Set(folderTagsPrefix);
-                        let currentSectionTag = '';
+                    });
+                } else {
+                    // TXT：支援標準 --- 分隔格式，若非標準格式且有設定 API Key 則自動交給 AI 拆題！
+                    const blocks = content.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
+                    let currentSectionTag = '';
+                    blocks.forEach(block => {
+                        const tagMatch = block.match(/^(?:標籤|範圍|分類|章節)[：:]\s*(.+)$/m);
+                        const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
+                        const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
+                        if (!ansMatch && block.length <= 40) {
+                            currentSectionTag = block.replace(/^[#【\[\s]+|[】\]\s]+$/g, '').trim();
+                            return;
+                        }
+                        let qText = block
+                            .replace(/^(?:標籤|範圍|分類|章節)[：:].*$/gm, '')
+                            .replace(/^(?:答案|解答)[：:].*$/gm, '')
+                            .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
+                            .replace(/^(?:題目|題幹)[：:]\s*/m, '')
+                            .trim();
+                        if (qText && ansMatch) {
+                            const baseTags = tagMatch
+                                ? tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                                : detectAutoTagsFromText(qText, currentSectionTag || cleanBankName);
+                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                            mergedTags.forEach(t => importedTags.add(t));
+                            questionBank.unshift({
+                                id: 'txt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                sourceBank: cleanBankName,
+                                tags: mergedTags,
+                                question: qText,
+                                answer: ansMatch[1].trim(),
+                                explanation: expMatch ? expMatch[1].trim() : '',
+                                image: '',
+                                createdAt: Date.now()
+                            });
+                            added++;
+                        }
+                    });
 
-                        blocks.forEach(block => {
-                            const tagMatch = block.match(/^(?:標籤|範圍|分類|章節)[：:]\s*(.+)$/m);
-                            const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
-                            const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
-
-                            if (!ansMatch && block.length <= 40) {
-                                currentSectionTag = block.replace(/^[#【\[\s]+|[】\]\s]+$/g, '').trim();
-                                return;
-                            }
-
-                            let qText = block
-                                .replace(/^(?:標籤|範圍|分類|章節)[：:].*$/gm, '')
-                                .replace(/^(?:答案|解答)[：:].*$/gm, '')
-                                .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
-                                .replace(/^(?:題目|題幹)[：:]\s*/m, '')
-                                .trim();
-
-                            if (qText && ansMatch) {
-                                let baseTags = [];
-                                if (tagMatch) {
-                                    baseTags = tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean);
-                                } else {
-                                    baseTags = detectAutoTagsFromText(qText, currentSectionTag || cleanBankName);
-                                }
-                                const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                                mergedTags.forEach(t => importedTags.add(t));
-                                questionBank.unshift({
-                                    id: 'txt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                    sourceBank: cleanBankName,
-                                    tags: mergedTags,
-                                    question: qText,
-                                    answer: ansMatch[1].trim(),
-                                    explanation: expMatch ? expMatch[1].trim() : '',
-                                    image: '',
-                                    createdAt: Date.now()
-                                });
-                                added++;
-                            }
-                        });
-                        if (added > 0) {
-                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
-                            resolve(Array.from(importedTags));
-                        } else {
-                            if (!silent) showToast('TXT 題庫格式不符，請確認每題以 --- 分隔並包含「答案：」欄位。', 'error');
-                            resolve([]);
+                    // 如果 TXT 是隨意複製的題庫（沒有 ---），自動改用 AI 分段解析
+                    if (added === 0 && content.trim().length > 10 && getActiveGeminiApiKey()) {
+                        const chunks = splitTextIntoChunks(content.trim(), 3200);
+                        for (let c = 0; c < chunks.length; c++) {
+                            const res = await callGeminiParseAndImport(chunks[c], [], folderTagsPrefix.join(', '), false, cleanBankName, true);
+                            added += res.addedCount;
+                            res.tags.forEach(t => importedTags.add(t));
                         }
                     }
-                };
-                reader.readAsText(file, 'UTF-8');
-            });
+                }
+
+                if (!silent) {
+                    updateBatchProgress(false);
+                    if (added > 0) activateUploadedBank(cleanBankName, importedTags, added);
+                    else showToast(`無法從「${file.name}」解析出有效題目，請確認檔案內容或 API 金鑰設定。`, 'error');
+                }
+                return { addedCount: added, tags: Array.from(importedTags), error: added === 0 ? '格式未包含有效題目' : '' };
+            } catch (err) {
+                console.error(err);
+                if (!silent) {
+                    updateBatchProgress(false);
+                    showToast(`讀取「${file.name}」失敗：${err.message || '檔案格式錯誤'}`, 'error');
+                }
+                return { addedCount: 0, tags: [], error: err.message || '檔案讀取異常' };
+            }
         }
 
         function activateUploadedBank(bankName, importedTagsSet, addedCount) {
@@ -2236,15 +2240,17 @@ ${JSON.stringify(bankSummary)}`
             selectedExtractTags = new Set(importedTagsSet);
             saveQuestionsToStorage();
             refreshAllUI();
-            executeExtraction();
+            executeExtraction(false, true);
             showToast(`已載入題庫「${bankName}」（共 ${addedCount} 題），已自動抓出全部題目！`, 'success');
         }
 
+        // =========================================================================
+        // 7. 標籤管理、題目增刪修與圖片壓縮
+        // =========================================================================
         function openTagManagerModal() {
             renderTagManagerList();
             document.getElementById('tag-manager-modal').classList.remove('hidden');
         }
-
         function closeTagManagerModal() {
             document.getElementById('tag-manager-modal').classList.add('hidden');
         }
@@ -2276,19 +2282,16 @@ ${JSON.stringify(bankSummary)}`
         function renameTagItem(oldTag, inputId) {
             const newTag = document.getElementById(inputId)?.value.trim();
             if (!newTag || newTag === oldTag) return;
-
             const scopedIds = new Set(getActiveScopedBank().map(q => q.id));
             questionBank.forEach(q => {
                 if (scopedIds.has(q.id) && Array.isArray(q.tags)) {
                     q.tags = Array.from(new Set(q.tags.map(t => t.trim() === oldTag ? newTag : t.trim())));
                 }
             });
-
             if (selectedExtractTags.has(oldTag)) {
                 selectedExtractTags.delete(oldTag);
                 selectedExtractTags.add(newTag);
             }
-
             saveQuestionsToStorage();
             refreshAllUI();
             executeExtraction();
@@ -2301,9 +2304,7 @@ ${JSON.stringify(bankSummary)}`
             questionBank.forEach(q => {
                 if (scopedIds.has(q.id) && Array.isArray(q.tags)) {
                     q.tags = q.tags.filter(t => t.trim() !== targetTag);
-                    if (q.tags.length === 0) {
-                        q.tags = [q.sourceBank || '未分類'];
-                    }
+                    if (q.tags.length === 0) q.tags = [q.sourceBank || '未分類'];
                 }
             });
             selectedExtractTags.delete(targetTag);
@@ -2314,9 +2315,6 @@ ${JSON.stringify(bankSummary)}`
             showToast(`已移除標籤「${targetTag}」`, 'info');
         }
 
-        // =========================================================================
-        // 7. 題目新增、編輯、刪除與圖片壓縮上傳
-        // =========================================================================
         function setupGlobalPasteListener() {
             document.addEventListener('paste', async (e) => {
                 const items = e.clipboardData?.items;
@@ -2329,7 +2327,6 @@ ${JSON.stringify(bankSummary)}`
                             const manageVisible = !document.getElementById('view-manage').classList.contains('hidden');
                             const extractVisible = !document.getElementById('view-extract').classList.contains('hidden');
                             const qfDrawerOpen = !document.getElementById('quick-feed-drawer').classList.contains('hidden');
-
                             if (manageVisible) {
                                 await processImageFileForForm(file);
                                 showToast('已從剪貼簿貼上圖片！', 'success');
@@ -2353,28 +2350,20 @@ ${JSON.stringify(bankSummary)}`
             e.preventDefault();
             document.getElementById('image-dropzone').classList.add('border-academy-500', 'bg-academy-500/5');
         }
-
         function handleDragLeave(e) {
             e.preventDefault();
             document.getElementById('image-dropzone').classList.remove('border-academy-500', 'bg-academy-500/5');
         }
-
         async function handleDrop(e) {
             e.preventDefault();
             document.getElementById('image-dropzone').classList.remove('border-academy-500', 'bg-academy-500/5');
             const file = e.dataTransfer?.files?.[0];
-            if (file && file.type.startsWith('image/')) {
-                await processImageFileForForm(file);
-            } else {
-                showToast('請拖曳有效的圖片檔案（JPG / PNG / WebP）', 'warning');
-            }
+            if (file && file.type.startsWith('image/')) await processImageFileForForm(file);
+            else showToast('請拖曳有效的圖片檔案（JPG / PNG / WebP）', 'warning');
         }
-
         async function handleImageFileChange(e) {
             const file = e.target.files?.[0];
-            if (file) {
-                await processImageFileForForm(file);
-            }
+            if (file) await processImageFileForForm(file);
         }
 
         function compressImageFile(file, maxWidth = 1100, quality = 0.82) {
@@ -2428,10 +2417,6 @@ ${JSON.stringify(bankSummary)}`
         function renderQuickTagPills() {
             const container = document.getElementById('quick-tag-pills');
             const tagsList = getAllTagsWithCount().slice(0, 12);
-            if (tagsList.length === 0) {
-                container.innerHTML = '';
-                return;
-            }
             container.innerHTML = tagsList.map(([tag]) => `
                 <button type="button" onclick="appendTagToInput('${escapeJsAttr(tag)}')"
                     class="px-2.5 py-1 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-academy-500/15 text-slate-600 dark:text-slate-300 hover:text-academy-500 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
@@ -2452,28 +2437,19 @@ ${JSON.stringify(bankSummary)}`
         function handleSaveQuestion(e) {
             e.preventDefault();
             const editId = document.getElementById('edit-question-id').value;
-            const tagsRaw = document.getElementById('input-tags').value;
+            const tags = document.getElementById('input-tags').value.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean);
             const questionText = document.getElementById('input-question').value.trim();
             const answerText = document.getElementById('input-answer').value.trim();
             const explanationText = document.getElementById('input-explanation').value.trim();
 
-            const tags = tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean);
             if (tags.length === 0 || !questionText || !answerText) {
                 showToast('請完整填寫範圍標籤、題目與標準答案！', 'warning');
                 return;
             }
-
             if (editId) {
                 const idx = questionBank.findIndex(q => q.id === editId);
                 if (idx !== -1) {
-                    questionBank[idx] = {
-                        ...questionBank[idx],
-                        tags,
-                        question: questionText,
-                        answer: answerText,
-                        explanation: explanationText,
-                        image: currentFormImageBase64
-                    };
+                    questionBank[idx] = { ...questionBank[idx], tags, question: questionText, answer: answerText, explanation: explanationText, image: currentFormImageBase64 };
                     showToast('題目已更新完成！', 'success');
                 }
             } else {
@@ -2489,7 +2465,6 @@ ${JSON.stringify(bankSummary)}`
                 });
                 showToast('已成功將新題目存入題庫！', 'success');
             }
-
             saveQuestionsToStorage();
             resetQuestionForm();
             refreshAllUI();
@@ -2498,23 +2473,18 @@ ${JSON.stringify(bankSummary)}`
         function editQuestion(id) {
             const item = questionBank.find(q => q.id === id);
             if (!item) return;
-
             switchTab('manage');
             document.getElementById('edit-question-id').value = item.id;
             document.getElementById('input-tags').value = (item.tags || []).join(', ');
             document.getElementById('input-question').value = item.question;
             document.getElementById('input-answer').value = item.answer;
             document.getElementById('input-explanation').value = item.explanation || '';
-
             if (item.image) {
                 currentFormImageBase64 = item.image;
                 document.getElementById('input-image-preview').src = item.image;
                 document.getElementById('image-upload-placeholder').classList.add('hidden');
                 document.getElementById('image-preview-wrapper').classList.remove('hidden');
-            } else {
-                removeFormImage();
-            }
-
+            } else removeFormImage();
             document.getElementById('form-editor-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-500"></i><span>編輯現有題目</span>`;
             document.getElementById('save-question-submit-btn').innerHTML = `<i class="fa-solid fa-check"></i><span>更新此題目</span>`;
             document.getElementById('cancel-edit-btn').classList.remove('hidden');
@@ -2559,7 +2529,6 @@ ${JSON.stringify(bankSummary)}`
         function renderManageBankList() {
             const container = document.getElementById('manage-questions-list');
             const query = (document.getElementById('manage-search-input')?.value || '').trim().toLowerCase();
-
             const filtered = questionBank.filter(q => {
                 if (!query) return true;
                 return (q.question || '').toLowerCase().includes(query) ||
@@ -2568,11 +2537,7 @@ ${JSON.stringify(bankSummary)}`
             });
 
             if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-400">
-                        目前題庫中沒有題目，請使用上方表單新增或上傳題庫檔案。
-                    </div>
-                `;
+                container.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-400">目前題庫中沒有題目，請使用上方表單新增或上傳題庫檔案。</div>`;
                 return;
             }
 
@@ -2592,15 +2557,11 @@ ${JSON.stringify(bankSummary)}`
                             </button>
                         </div>
                     </div>
-
                     <p class="mt-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 line-clamp-3 whitespace-pre-line font-medium break-words">
                         ${escapeHtml(item.question)}
                     </p>
-
                     <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
-                        <span class="text-emerald-600 dark:text-emerald-400 font-semibold truncate">
-                            答：${escapeHtml(item.answer)}
-                        </span>
+                        <span class="text-emerald-600 dark:text-emerald-400 font-semibold truncate">答：${escapeHtml(item.answer)}</span>
                         ${item.image ? `<button type="button" onclick="openImageLightbox('${item.id}')" class="text-academy-500 hover:underline shrink-0 text-[11px] py-0.5 cursor-pointer">檢視圖片</button>` : ''}
                     </div>
                 </div>
@@ -2608,7 +2569,7 @@ ${JSON.stringify(bankSummary)}`
         }
 
         // =========================================================================
-        // 8. 批次匯入、JSON 備份與 Gemini AI 智慧解析
+        // 8. 批次匯入、JSON 備份與 Gemini AI 智慧解析（含完整錯誤回報）
         // =========================================================================
         function fillBatchTemplate() {
             document.getElementById('batch-format-text').value =
@@ -2625,26 +2586,20 @@ ${JSON.stringify(bankSummary)}`
                 showToast('請先輸入或貼上格式化題目文字！', 'warning');
                 return;
             }
-
             const blocks = raw.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
             let addedCount = 0;
-
             blocks.forEach(block => {
                 const tagMatch = block.match(/^(?:標籤|範圍|分類)[：:]\s*(.+)$/m);
                 const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
                 const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
-
                 let qText = block
                     .replace(/^(?:標籤|範圍|分類)[：:].*$/gm, '')
                     .replace(/^(?:答案|解答)[：:].*$/gm, '')
                     .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
                     .replace(/^(?:題目|題幹)[：:]\s*/m, '')
                     .trim();
-
                 if (qText && ansMatch) {
-                    const tags = tagMatch
-                        ? tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                        : ['批次匯入'];
+                    const tags = tagMatch ? tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean) : ['批次匯入'];
                     questionBank.unshift({
                         id: 'batch-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
                         sourceBank: tags[0] || '批次匯入題庫',
@@ -2658,7 +2613,6 @@ ${JSON.stringify(bankSummary)}`
                     addedCount++;
                 }
             });
-
             if (addedCount > 0) {
                 saveQuestionsToStorage();
                 refreshAllUI();
@@ -2679,9 +2633,8 @@ ${JSON.stringify(bankSummary)}`
             const blob = new Blob([dataStr], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            const dateStr = new Date().toISOString().slice(0, 10);
             a.href = url;
-            a.download = `題庫備份_${dateStr}.json`;
+            a.download = `題庫備份_${new Date().toISOString().slice(0, 10)}.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -2690,10 +2643,10 @@ ${JSON.stringify(bankSummary)}`
         }
 
         async function importBankFromJson(e) {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            await importBankFileUnified(file);
+            const files = Array.from(e.target.files || []);
             e.target.value = '';
+            if (files.length === 0) return;
+            await processMultipleFilesBatch(files, files.length > 1 ? '批次匯入題庫' : '');
         }
 
         async function handleAiImageSelect(e) {
@@ -2711,37 +2664,87 @@ ${JSON.stringify(bankSummary)}`
         async function runAiSmartExtract() {
             const rawText = document.getElementById('ai-raw-text').value.trim();
             const defaultTagsRaw = document.getElementById('ai-default-tags').value.trim();
-
             if (!rawText && !aiSelectedImageBase64) {
                 showToast('請貼上題目文字，或上傳一張考題圖片！', 'warning');
                 return;
             }
-
             const btn = document.getElementById('ai-parse-btn');
             const origHtml = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>AI 正在深度解析題型與答案中...</span>`;
 
             try {
-                await callGeminiParseAndImport(rawText, aiSelectedImageBase64 ? [aiSelectedImageBase64] : [], defaultTagsRaw, Boolean(aiSelectedImageBase64));
-                document.getElementById('ai-raw-text').value = '';
-                aiSelectedImageBase64 = '';
-                document.getElementById('ai-image-filename').textContent = '尚未選擇圖片';
-                document.getElementById('ai-image-input').value = '';
+                const chunks = rawText ? splitTextIntoChunks(rawText, 3200) : [''];
+                let totalAdded = 0;
+                const allTags = new Set();
+                for (let i = 0; i < chunks.length; i++) {
+                    const res = await callGeminiParseAndImport(
+                        chunks[i],
+                        (i === 0 && aiSelectedImageBase64) ? [aiSelectedImageBase64] : [],
+                        defaultTagsRaw,
+                        Boolean(aiSelectedImageBase64 && i === 0),
+                        '',
+                        true
+                    );
+                    totalAdded += res.addedCount;
+                    res.tags.forEach(t => allTags.add(t));
+                }
+                if (totalAdded > 0) {
+                    saveQuestionsToStorage();
+                    refreshAllUI();
+                    selectedExtractTags = allTags;
+                    executeExtraction();
+                    document.getElementById('ai-raw-text').value = '';
+                    aiSelectedImageBase64 = '';
+                    document.getElementById('ai-image-filename').textContent = '尚未選擇圖片';
+                    document.getElementById('ai-image-input').value = '';
+                    showToast(`AI 成功解析並匯入 ${totalAdded} 道題目！`, 'success');
+                    switchTab('extract');
+                } else {
+                    showToast('AI 解析未找到題目，請檢查 API 金鑰或文字內容。', 'error');
+                }
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = origHtml;
             }
         }
 
+        async function callGeminiJsonWithRetry(apiKey, payload) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            let response = null;
+            const delays = [1500, 3000, 5000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (response.ok) break;
+                if (response.status === 400 || response.status === 403) {
+                    const errBody = await response.json().catch(() => ({}));
+                    throw new Error(errBody?.error?.message || 'API 金鑰無效或無權限');
+                }
+                if (attempt < delays.length) {
+                    await new Promise(r => setTimeout(r, delays[attempt]));
+                }
+            }
+            if (!response || !response.ok) {
+                throw new Error(`API 連線失敗 (HTTP ${response?.status || 'Network'})`);
+            }
+            const result = await response.json();
+            const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!jsonText) throw new Error('AI 未回傳結構化內容');
+            return JSON.parse(jsonText);
+        }
+
         async function callGeminiParseAndImport(rawText, base64DataUrlList, defaultTagsRaw, attachDirectImage = false, overrideBankName = '', silent = false, mediaContext = {}) {
             const apiKey = getActiveGeminiApiKey();
             if (!apiKey) {
                 if (!silent) {
-                    showToast('請先點擊右上角「鑰匙圖示」設定 Gemini API 金鑰以啟用 AI 解析！', 'warning');
+                    showToast('請先點擊右上角「鑰匙圖示」設定 Gemini API 金鑰！', 'warning');
                     openApiKeyModal();
                 }
-                return [];
+                return { addedCount: 0, tags: [], error: '未設定 Gemini API 金鑰' };
             }
 
             const { pdfPageSnapshots = {}, docxImages = [] } = mediaContext;
@@ -2753,7 +2756,7 @@ ${JSON.stringify(bankSummary)}`
                 {
                     text: `你是一個專業的台灣考試題庫整理助理。請從提供的文字或考卷/講義圖片中，完整萃取出每一道題目、選項、正確答案、簡短解析，以及該題所屬的章節/範圍標籤（tags，請使用繁體中文，若有明確章節標題請作為標籤）。
 【圖片綁定規則】：
-1. 如果內容來自 PDF 且帶有 [PAGE_X] (此頁含圖表) 標記，且該題目需要看圖作答（例如「如圖所示」、「觀察附圖」或該頁含重要圖表），請在 sourcePageNumber 填入對應的頁碼數字 X（否則填 0）。
+1. 如果內容來自 PDF 且帶有 [PAGE_X] 標記，且該題目需要看圖作答（例如「如圖所示」、「觀察附圖」或該頁含重要圖表），請在 sourcePageNumber 填入對應的頁碼數字 X（否則填 0）。
 2. 如果內容來自 Word 且題目附近出現 [DOCX_IMG_Y] 標記，請在 docxImageIndex 填入對應的圖片編號 Y（否則填 0）。
 3. 若原文或圖片中未標示答案，請根據專業知識推導並給出正確答案。
 ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
@@ -2762,12 +2765,8 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
 
             (base64DataUrlList || []).forEach(dataUrl => {
                 if (dataUrl && dataUrl.includes(',')) {
-                    const base64Clean = dataUrl.split(',')[1];
                     parts.push({
-                        inlineData: {
-                            mimeType: 'image/jpeg',
-                            data: base64Clean
-                        }
+                        inlineData: { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] }
                     });
                 }
             });
@@ -2794,33 +2793,11 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
                 }
             };
 
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-
             try {
-                let response = null;
-                const delays = [1000, 2000, 4000];
-                for (let attempt = 0; attempt <= delays.length; attempt++) {
-                    response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (response.ok || attempt === delays.length) break;
-                    await new Promise(r => setTimeout(r, delays[attempt]));
-                }
-
-                if (!response || !response.ok) {
-                    throw new Error('API 回應異常或金鑰無效');
-                }
-
-                const result = await response.json();
-                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!jsonText) throw new Error('無法取得解析結果');
-
-                const extractedItems = JSON.parse(jsonText);
+                const extractedItems = await callGeminiJsonWithRetry(apiKey, payload);
                 if (!Array.isArray(extractedItems) || extractedItems.length === 0) {
-                    if (!silent) showToast('AI 未能在內容中辨識出有效題目，請確認文件內容或圖片清晰度。', 'warning');
-                    return [];
+                    if (!silent) showToast('AI 未能在內容中辨識出有效題目。', 'warning');
+                    return { addedCount: 0, tags: [], error: '未辨識出有效題目' };
                 }
 
                 const allNewTags = new Set(userTags);
@@ -2840,35 +2817,34 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
                     }
 
                     const cleanQuestionText = String(item.question || '').replace(/\[DOCX_IMG_\d+\]/g, '').trim();
-
-                    questionBank.unshift({
-                        id: 'ai-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                        sourceBank: aiBankName,
-                        tags: finalTags,
-                        question: cleanQuestionText,
-                        answer: item.answer,
-                        explanation: item.explanation || '',
-                        image: attachedImage,
-                        createdAt: Date.now()
-                    });
+                    if (cleanQuestionText && item.answer) {
+                        questionBank.unshift({
+                            id: 'ai-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                            sourceBank: aiBankName,
+                            tags: finalTags,
+                            question: cleanQuestionText,
+                            answer: String(item.answer),
+                            explanation: item.explanation || '',
+                            image: attachedImage,
+                            createdAt: Date.now()
+                        });
+                    }
                 });
 
                 if (!silent) {
                     selectedBankSource = aiBankName;
                     saveQuestionsToStorage();
                     refreshAllUI();
-
                     selectedExtractTags = allNewTags;
                     renderExtractTags();
                     executeExtraction();
-
                     showToast(`已從「${aiBankName}」成功解析並匯入 ${extractedItems.length} 道題目！`, 'success');
                 }
-                return Array.from(allNewTags);
+                return { addedCount: extractedItems.length, tags: Array.from(allNewTags), error: '' };
             } catch (err) {
                 console.error(err);
-                if (!silent) showToast('AI 解析失敗（請確認 Gemini API 金鑰是否正確或網路連線狀態）。', 'error');
-                return [];
+                if (!silent) showToast(`AI 解析失敗：${err.message || '請確認 API 金鑰或網路'}`, 'error');
+                return { addedCount: 0, tags: [], error: err.message || 'AI 解析失敗' };
             }
         }
 
@@ -2882,7 +2858,6 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
             document.getElementById('lightbox-caption').textContent = item.question.split('\n')[0];
             document.getElementById('image-lightbox-modal').classList.remove('hidden');
         }
-
         function closeImageLightbox() {
             document.getElementById('image-lightbox-modal').classList.add('hidden');
         }
@@ -2901,17 +2876,15 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
                 error: 'fa-circle-xmark',
                 info: 'fa-circle-info'
             };
-
             const toast = document.createElement('div');
             toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium animate-card ${colorMap[type] || colorMap.info}`;
             toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info} shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-
             setTimeout(() => {
                 toast.style.opacity = '0';
                 toast.style.transition = 'opacity 0.25s ease';
                 setTimeout(() => toast.remove(), 260);
-            }, 3400);
+            }, 4200);
         }
 
         function escapeHtml(str) {
@@ -2922,7 +2895,6 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
-
         function escapeJsAttr(str) {
             return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
