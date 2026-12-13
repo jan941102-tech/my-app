@@ -1,0 +1,2931 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <!-- RWD 與 PWA 全螢幕視窗 Viewport 設定（含安全區域適配） -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <title>題庫管理與智慧出題系統 | Question Bank & Smart Exam Extractor</title>
+
+    <!-- PWA 實體檔案連結（對應同資料夾下的 manifest.json 與 icon.png） -->
+    <meta name="application-name" content="智慧題庫系統">
+    <meta name="apple-mobile-web-app-title" content="智慧題庫">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" id="pwa-theme-color" content="#020617">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" sizes="512x512" href="./icon.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon.png">
+
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts (Inter + Noto Sans TC) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 載入 Font Awesome 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- 載入 PDF.js 解析 PDF 文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- 載入 Mammoth.js 解析 Word (.docx) 文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        academy: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 基礎防止水平溢出與觸控優化 */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* iOS / Android PWA 獨立視窗安全區域補償 */
+        .safe-pt {
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        .safe-pb {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .main-bottom-space {
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+        }
+        @media (min-width: 768px) {
+            .main-bottom-space {
+                padding-bottom: 2.5rem;
+            }
+        }
+
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.55);
+        }
+
+        /* 卡片微幅動畫 */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-card {
+            animation: fadeSlideUp 0.25s ease-out forwards;
+        }
+
+        /* 列印專用樣式 */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-card {
+                border: 1px solid #cbd5e1 !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+                margin-bottom: 16px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans transition-colors duration-200 selection:bg-academy-500 selection:text-white">
+
+    <!-- 全域提示訊息 Toast 容器 -->
+    <div id="toast-container" class="fixed top-16 sm:top-auto sm:bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 flex flex-col gap-2 max-w-sm w-[92%] sm:w-full pointer-events-none no-print"></div>
+
+    <!-- 圖片放大檢視燈箱 Modal -->
+    <div id="image-lightbox-modal" class="fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 no-print" onclick="closeImageLightbox()">
+        <div class="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center" onclick="event.stopPropagation()">
+            <button type="button" onclick="closeImageLightbox()" class="mb-2 sm:mb-0 sm:absolute sm:-top-11 sm:right-0 self-end text-white/90 hover:text-white bg-slate-800/90 hover:bg-slate-700 px-4 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i> 關閉預覽
+            </button>
+            <img id="lightbox-img" src="" alt="題目附圖放大預覽" class="max-h-[76vh] sm:max-h-[82vh] max-w-full rounded-2xl shadow-2xl border border-slate-700 object-contain bg-slate-900">
+            <p id="lightbox-caption" class="mt-2.5 text-xs text-slate-300 text-center max-w-2xl px-2"></p>
+        </div>
+    </div>
+
+    <!-- Gemini API Key 設定彈窗 Modal -->
+    <div id="api-key-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print" onclick="closeApiKeyModal()">
+        <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4 animate-card safe-pb" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-key text-amber-500"></i>
+                    <span>設定 Gemini API 金鑰</span>
+                </h3>
+                <button type="button" onclick="closeApiKeyModal()" class="w-9 h-9 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                填入您的 Google Gemini API Key 即可啟用<strong>「AI 圖片辨識匯入」</strong>、<strong>「PDF/Word 智慧拆題」</strong>與<strong>「以圖搜題」</strong>功能。金鑰僅儲存於您的裝置瀏覽器中，不會上傳至任何伺服器。
+            </p>
+            <div class="space-y-2">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Gemini API Key</label>
+                <div class="relative">
+                    <input type="password" id="gemini-api-key-input" placeholder="AIzaSy..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                    <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer">
+                        <i id="api-key-eye-icon" class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="clearSavedApiKey()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 text-slate-600 dark:text-slate-300 hover:text-rose-500 text-xs font-semibold transition cursor-pointer">
+                    清除金鑰
+                </button>
+                <button type="button" onclick="saveApiKeyFromModal()" class="flex-1 py-2.5 rounded-xl bg-academy-600 hover:bg-academy-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+                    儲存金鑰設定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主畫面圖片上傳快速處理彈窗 Modal -->
+    <div id="main-image-action-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print" onclick="closeMainImageActionModal()">
+        <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 animate-card safe-pb" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-image text-sky-500"></i>
+                    <span>已載入圖片，請選擇用途</span>
+                </h3>
+                <button type="button" onclick="closeMainImageActionModal()" class="w-9 h-9 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="modal-image-preview-grid" class="flex flex-wrap gap-2 justify-center bg-slate-100 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 max-h-44 overflow-y-auto"></div>
+
+            <div class="space-y-2">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">指定範圍 / 分類標籤（新增題庫時使用，選填）</label>
+                <input type="text" id="modal-image-tags-input" placeholder="例如：第一章, 影像解剖" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+            </div>
+
+            <div id="modal-manual-q-form" class="hidden space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">題目內容 <span class="text-rose-500">*</span></label>
+                    <textarea id="modal-manual-q-text" rows="2" placeholder="輸入題幹與選項..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">標準答案 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="modal-manual-a-text" placeholder="例如：(B)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">解析（選填）</label>
+                        <input type="text" id="modal-manual-exp-text" placeholder="簡短說明..." class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                    </div>
+                </div>
+                <button type="button" onclick="confirmMainModalManualSave()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                    <i class="fa-solid fa-check mr-1"></i> 儲存圖片與題目並立即抓題
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <button type="button" onclick="confirmMainModalImageSearch()" class="py-3 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>以圖搜題庫</span>
+                </button>
+                <button type="button" onclick="confirmMainModalAiExtract()" class="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>AI 辨識匯入</span>
+                </button>
+                <button type="button" onclick="toggleModalManualForm()" class="py-3 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>綁定附圖填題</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 標籤重新命名 / 刪除管理彈窗 Modal -->
+    <div id="tag-manager-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print" onclick="closeTagManagerModal()">
+        <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700 rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4 animate-card safe-pb" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-tags text-academy-500"></i>
+                    <span>管理範圍 / 分類標籤</span>
+                </h3>
+                <button type="button" onclick="closeTagManagerModal()" class="w-9 h-9 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">您可以修改上傳題庫的範圍標籤名稱（修改為相同名稱可自動合併標籤），或移除不需要的標籤。</p>
+            <div id="tag-manager-list" class="max-h-72 overflow-y-auto space-y-2 pr-1"></div>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button type="button" onclick="closeTagManagerModal()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-academy-600 hover:bg-academy-500 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">完成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 safe-pt no-print">
+        <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3">
+                <!-- 品牌標題 -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-academy-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-academy-500/20 shrink-0">
+                        <i class="fa-solid fa-layer-group text-base sm:text-lg"></i>
+                    </div>
+                    <div class="truncate">
+                        <h1 class="text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                            題庫管理與智慧出題系統
+                        </h1>
+                        <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+                            純淨自訂題庫・支援資料夾 / PDF / Word / 圖片與以圖搜題・全範圍完整抓題
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 右側狀態、PWA 安裝提示、API 金鑰與主題切換 -->
+                <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                    <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="hidden md:inline">題庫總數：</span>
+                        <strong id="header-total-count" class="text-academy-600 dark:text-academy-400 font-bold">0</strong>
+                        <span>題</span>
+                    </div>
+
+                    <!-- PWA 安裝按鈕 -->
+                    <button id="pwa-install-btn" type="button" onclick="triggerPwaInstall()" title="安裝為獨立應用程式"
+                        class="hidden px-2.5 py-1.5 rounded-xl bg-academy-600 hover:bg-academy-500 text-white text-xs font-semibold shadow-sm items-center gap-1.5 transition cursor-pointer">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span class="hidden sm:inline">安裝 App</span>
+                    </button>
+
+                    <!-- Gemini API Key 設定鈕 -->
+                    <button id="api-key-btn" type="button" onclick="openApiKeyModal()" title="設定 Gemini API 金鑰"
+                        class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition border border-slate-200/70 dark:border-slate-700 cursor-pointer relative">
+                        <i class="fa-solid fa-key text-xs sm:text-sm"></i>
+                        <span id="api-key-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </button>
+
+                    <!-- 深淺色主題切換鈕 -->
+                    <button id="theme-toggle-btn" type="button" onclick="toggleTheme()" title="切換深淺色主題"
+                        class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition border border-slate-200/70 dark:border-slate-700 cursor-pointer">
+                        <i id="theme-icon" class="fa-solid fa-sun text-amber-400 text-xs sm:text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 桌面與平板功能分頁切換列 -->
+            <nav class="hidden md:flex gap-2 pb-2.5 overflow-x-auto" aria-label="主要功能選單">
+                <button type="button" onclick="switchTab('extract')" id="tab-btn-extract" class="tab-btn active flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-crosshairs"></i>
+                    <span>依範圍抓題測驗</span>
+                </button>
+                <button type="button" onclick="switchTab('manage')" id="tab-btn-manage" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-database"></i>
+                    <span>題庫管理與新增</span>
+                    <span id="nav-badge-count" class="ml-0.5 px-2 py-0.5 text-xs rounded-full bg-academy-500/15 text-academy-600 dark:text-academy-400">0</span>
+                </button>
+                <button type="button" onclick="switchTab('batch')" id="tab-btn-batch" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>批次 / AI 解析 / 備份</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 手機直式底部固定分頁導覽列 -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200/90 dark:border-slate-800 safe-pb no-print" aria-label="行動版底部功能選單">
+        <div class="grid grid-cols-3 h-15">
+            <button type="button" onclick="switchTab('extract')" id="mobile-tab-btn-extract"
+                class="flex flex-col items-center justify-center py-2 gap-1 text-academy-600 dark:text-academy-400 font-semibold transition cursor-pointer">
+                <i class="fa-solid fa-crosshairs text-base"></i>
+                <span class="text-[11px]">範圍抓題</span>
+            </button>
+            <button type="button" onclick="switchTab('manage')" id="mobile-tab-btn-manage"
+                class="flex flex-col items-center justify-center py-2 gap-1 text-slate-500 dark:text-slate-400 font-medium transition cursor-pointer relative">
+                <div class="relative">
+                    <i class="fa-solid fa-database text-base"></i>
+                    <span id="mobile-nav-badge-count" class="absolute -top-1.5 -right-3.5 px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-academy-600 text-white">0</span>
+                </div>
+                <span class="text-[11px]">題庫管理</span>
+            </button>
+            <button type="button" onclick="switchTab('batch')" id="mobile-tab-btn-batch"
+                class="flex flex-col items-center justify-center py-2 gap-1 text-slate-500 dark:text-slate-400 font-medium transition cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles text-base"></i>
+                <span class="text-[11px]">AI 與備份</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 main-bottom-space">
+
+        <!-- ========================================================= -->
+        <!-- 分頁 1：依範圍抓題測驗 (Extract & Quiz)                      -->
+        <!-- ========================================================= -->
+        <section id="view-extract" class="space-y-4 sm:space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+
+                <!-- 左側：抓題條件設定卡片 -->
+                <div id="main-extract-control-card"
+                     ondragover="handleMainCardDragOver(event)"
+                     ondragleave="handleMainCardDragLeave(event)"
+                     ondrop="handleMainCardDrop(event)"
+                     class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-5 no-print transition-all">
+
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <h2 class="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                            <i class="fa-solid fa-filter text-academy-500"></i>
+                            <span>設定抓題範圍與條件</span>
+                        </h2>
+                        <button type="button" onclick="resetExtractFilters()" class="text-xs text-slate-500 hover:text-academy-500 dark:text-slate-400 dark:hover:text-academy-400 py-1 px-2 rounded-lg transition cursor-pointer">
+                            重設條件
+                        </button>
+                    </div>
+
+                    <!-- 快速餵入題庫 / 上傳圖片與資料夾區塊 -->
+                    <div class="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-dashed border-academy-300 dark:border-slate-600 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-cloud-arrow-up text-academy-500"></i>
+                                <span>餵入題庫 / 上傳圖片或資料夾</span>
+                            </span>
+                            <span class="hidden sm:inline text-[10px] text-slate-400">支援拖曳或 Ctrl+V</span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                            <button type="button" onclick="document.getElementById('main-direct-folder-input').click()"
+                                class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/70 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer">
+                                <i class="fa-solid fa-folder-open text-sm"></i>
+                                <span>上傳資料夾</span>
+                            </button>
+                            <input type="file" id="main-direct-folder-input" webkitdirectory directory multiple class="hidden" onchange="handleMainDirectFolderUpload(event)">
+
+                            <button type="button" onclick="document.getElementById('main-direct-bank-input').click()"
+                                class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer">
+                                <i class="fa-solid fa-file-arrow-up text-sm"></i>
+                                <span>上傳題庫檔</span>
+                            </button>
+                            <input type="file" id="main-direct-bank-input" accept=".pdf,.docx,.doc,.json,.txt,.csv" multiple class="hidden" onchange="handleMainDirectBankUpload(event)">
+
+                            <button type="button" onclick="document.getElementById('main-direct-image-input').click()"
+                                class="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800/70 text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer">
+                                <i class="fa-regular fa-image text-sm"></i>
+                                <span>上傳圖片</span>
+                            </button>
+                            <input type="file" id="main-direct-image-input" accept="image/*" multiple class="hidden" onchange="handleMainDirectImageUpload(event)">
+                        </div>
+
+                        <!-- 展開/收合「快速輸入題目與答案」抽屜 -->
+                        <div class="pt-0.5">
+                            <button type="button" onclick="toggleQuickFeedDrawer()" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer">
+                                <span class="flex items-center gap-1.5">
+                                    <i class="fa-solid fa-bolt text-amber-400"></i>
+                                    <span>快速貼上題型與答案（含附圖功能）</span>
+                                </span>
+                                <i id="quick-feed-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                            </button>
+
+                            <div id="quick-feed-drawer" class="hidden mt-2 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+                                <input type="text" id="qf-tags" placeholder="範圍標籤（例如：第一章, 解剖學）" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                                <textarea id="qf-question" rows="2" placeholder="輸入或貼上題目（若有選項可一併貼入）..." class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-academy-500"></textarea>
+                                <div class="flex gap-2">
+                                    <input type="text" id="qf-answer" placeholder="標準答案（例如：(A)）" class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <button type="button" onclick="document.getElementById('qf-image-input').click()" class="px-3 py-2 rounded-lg bg-slate-200/80 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer" title="附加圖片">
+                                        <i class="fa-solid fa-paperclip"></i> 附圖
+                                    </button>
+                                    <input type="file" id="qf-image-input" accept="image/*" class="hidden" onchange="handleQuickFeedImageChange(event)">
+                                </div>
+
+                                <div id="qf-img-preview-box" class="hidden relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900 p-1">
+                                    <img id="qf-img-preview" src="" alt="快速附圖" class="max-h-24 mx-auto rounded object-contain">
+                                    <button type="button" onclick="clearQuickFeedImage()" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center cursor-pointer">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="submitQuickFeedQuestion()" class="flex-1 py-2.5 rounded-lg bg-academy-600 hover:bg-academy-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                                        <i class="fa-solid fa-plus mr-1"></i> 立即存入並抓題
+                                    </button>
+                                    <button type="button" onclick="submitQuickFeedWithAI()" class="px-3.5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition cursor-pointer" title="交由 AI 自動拆分">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i> AI 拆題
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 關鍵字與圖片搜尋 -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                關鍵字與圖片搜尋
+                            </label>
+                            <button type="button" onclick="document.getElementById('image-search-file-input').click()"
+                                class="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-500 flex items-center gap-1 py-0.5 cursor-pointer">
+                                <i class="fa-solid fa-camera-retro"></i>
+                                <span>上傳圖片搜題</span>
+                            </button>
+                            <input type="file" id="image-search-file-input" accept="image/*" class="hidden" onchange="handleImageSearchUpload(event)">
+                        </div>
+
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="extract-keyword" oninput="renderExtractTags(); executeExtraction()" placeholder="輸入章節、關鍵字或以圖搜題..."
+                                    class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500 transition">
+                                <button type="button" id="clear-keyword-btn" onclick="clearSearchKeyword()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 text-xs cursor-pointer" title="清除搜尋">
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                </button>
+                            </div>
+                            <button type="button" onclick="document.getElementById('image-search-file-input').click()" title="上傳題目圖片搜尋題庫"
+                                class="px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 transition flex items-center justify-center shrink-0 cursor-pointer">
+                                <i class="fa-solid fa-image"></i>
+                            </button>
+                        </div>
+
+                        <!-- 圖片搜尋進行中 / 搜尋結果狀態條 -->
+                        <div id="image-search-status-box" class="hidden p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center gap-2.5">
+                            <img id="image-search-thumb" src="" alt="搜尋圖片縮圖" class="w-11 h-11 rounded-lg object-cover border border-sky-500/40 bg-slate-900 shrink-0">
+                            <div class="flex-1 min-w-0">
+                                <p id="image-search-status-title" class="text-xs font-bold text-sky-700 dark:text-sky-300 truncate">正在辨識圖片內容並比對題庫...</p>
+                                <p id="image-search-status-desc" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">請稍候...</p>
+                            </div>
+                            <button type="button" onclick="clearImageSearchFilter()" class="w-8 h-8 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-rose-500/20 text-slate-600 dark:text-slate-300 hover:text-rose-400 text-xs flex items-center justify-center transition shrink-0 cursor-pointer" title="取消圖片搜尋">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 已上傳題庫來源切換列 -->
+                    <div id="bank-source-bar" class="hidden space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-folder-tree text-emerald-500"></i>
+                                <span>切換題庫來源</span>
+                            </label>
+                        </div>
+                        <div id="bank-source-chips" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 範圍標籤多選區 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2 gap-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 truncate">
+                                <span>勾選範圍標籤</span>
+                                <span id="active-source-badge" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-medium normal-case truncate"></span>
+                            </label>
+                            <div class="flex items-center gap-2 text-xs shrink-0">
+                                <button type="button" onclick="openTagManagerModal()" class="text-slate-400 hover:text-amber-400 font-medium py-0.5 cursor-pointer" title="重新命名或刪除標籤">
+                                    <i class="fa-solid fa-pen-to-square"></i> 管理
+                                </button>
+                                <span class="text-slate-300 dark:text-slate-700">|</span>
+                                <button type="button" onclick="selectAllExtractTags()" class="text-academy-600 dark:text-academy-400 hover:underline font-medium py-0.5 cursor-pointer">全選</button>
+                                <span class="text-slate-300 dark:text-slate-700">|</span>
+                                <button type="button" onclick="clearExtractTags()" class="text-slate-500 hover:underline py-0.5 cursor-pointer">清除</button>
+                            </div>
+                        </div>
+                        <div id="extract-tags-container" class="flex flex-wrap gap-2 max-h-44 sm:max-h-48 overflow-y-auto p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+                            <!-- 標籤由 JS 動態渲染 -->
+                        </div>
+                        <p class="mt-1.5 text-[11px] text-slate-400 leading-relaxed">
+                            ※ 上傳資料夾或題庫檔後，此處會自動更新章節範圍；未勾選則從目前題庫「全部抓出」。
+                        </p>
+                    </div>
+
+                    <!-- 篩選附圖選項與全數抓取說明 -->
+                    <div class="pt-0.5 space-y-2.5">
+                        <label class="flex items-center gap-2.5 cursor-pointer select-none py-1">
+                            <input type="checkbox" id="extract-only-images" onchange="executeExtraction()" class="w-4 h-4 rounded text-academy-600 focus:ring-academy-500 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                            <span class="text-xs sm:text-sm text-slate-700 dark:text-slate-300">僅抓取「包含附圖」的題目</span>
+                        </label>
+
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300">
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <i class="fa-solid fa-layer-group"></i>
+                                <span>抓取模式：<strong>符合條件的全部題目</strong></span>
+                            </span>
+                            <span class="text-[11px] opacity-80">不限題數</span>
+                        </div>
+                    </div>
+
+                    <!-- 主要抓題按鈕 -->
+                    <button type="button" onclick="executeExtraction(true, true)" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-academy-600 to-indigo-600 hover:from-academy-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-academy-600/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>立即依範圍抓取全部題目與答案</span>
+                    </button>
+                </div>
+
+                <!-- 右側：抓取結果展示區 -->
+                <div id="extracted-results-section" class="lg:col-span-7 space-y-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                        <div class="flex items-center justify-between sm:justify-start gap-2.5">
+                            <span class="px-2.5 sm:px-3 py-1 rounded-lg bg-academy-500/10 text-academy-600 dark:text-academy-400 font-bold text-xs sm:text-sm shrink-0">
+                                已抓出全部 <span id="extracted-result-count">0</span> 題
+                            </span>
+                            <span id="extracted-scope-label" class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[180px] sm:max-w-xs">
+                                範圍：全部題庫
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <button type="button" id="toggle-all-answers-btn" onclick="toggleGlobalAnswers()"
+                                class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer">
+                                <i id="toggle-answers-icon" class="fa-solid fa-eye"></i>
+                                <span id="toggle-answers-text">顯示答案</span>
+                            </button>
+
+                            <button type="button" onclick="copyExtractedExam(true)" title="複製題目與標準答案"
+                                class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>複製(含答)</span>
+                            </button>
+
+                            <button type="button" onclick="copyExtractedExam(false)" title="僅複製題目，不含答案"
+                                class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-regular fa-file-lines"></i>
+                                <span>複製考卷</span>
+                            </button>
+
+                            <button type="button" onclick="window.print()" title="列印或另存為 PDF"
+                                class="p-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="extracted-questions-list" class="space-y-3.5 sm:space-y-4">
+                        <!-- 由 JS 動態生成抓取結果 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================================= -->
+        <!-- 分頁 2：題庫管理與新增 (Manage & Upload Images)            -->
+        <!-- ========================================================= -->
+        <section id="view-manage" class="hidden space-y-4 sm:space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+
+                <!-- 左側：新增 / 編輯題目表單 -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <h2 id="form-editor-title" class="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                            <i class="fa-solid fa-circle-plus text-academy-500"></i>
+                            <span>餵入新題型與答案</span>
+                        </h2>
+                        <button type="button" id="cancel-edit-btn" onclick="resetQuestionForm()" class="hidden text-xs text-rose-500 hover:underline font-medium py-1 px-2 cursor-pointer">
+                            取消編輯
+                        </button>
+                    </div>
+
+                    <form id="question-form" onsubmit="handleSaveQuestion(event)" class="space-y-4">
+                        <input type="hidden" id="edit-question-id" value="">
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                範圍 / 分類標籤 <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="input-tags" required placeholder="例如：放射物理, 第一章, X光機（用逗號分隔）"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                            <div id="quick-tag-pills" class="flex flex-wrap gap-1.5 mt-2"></div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                題目內容（含選項） <span class="text-rose-500">*</span>
+                            </label>
+                            <textarea id="input-question" rows="4" required placeholder="請輸入題幹與選項，例如：&#10;下列何者為決定 X 光光子最大能量的主要因素？&#10;(A) 管電流 (mA)&#10;(B) 管電壓 (kVp)&#10;(C) 曝露時間 (sec)&#10;(D) 靶材原子序"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500 leading-relaxed"></textarea>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    題目附圖（選填，支援點擊上傳、拖曳或 <kbd class="px-1.5 py-0.5 text-[10px] bg-slate-200 dark:bg-slate-700 rounded">Ctrl+V</kbd> 貼上）
+                                </label>
+                            </div>
+
+                            <div id="image-dropzone" onclick="document.getElementById('input-image-file').click()"
+                                ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"
+                                class="relative border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-academy-500 dark:hover:border-academy-400 rounded-xl p-4 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-800/40">
+                                <input type="file" id="input-image-file" accept="image/*" class="hidden" onchange="handleImageFileChange(event)">
+
+                                <div id="image-upload-placeholder" class="space-y-1.5 py-1">
+                                    <div class="w-10 h-10 rounded-full bg-academy-500/10 text-academy-600 dark:text-academy-400 mx-auto flex items-center justify-center">
+                                        <i class="fa-regular fa-image text-lg"></i>
+                                    </div>
+                                    <p class="text-xs font-medium text-slate-700 dark:text-slate-300">點擊選擇圖片、拖曳檔案至此，或貼上截圖</p>
+                                    <p class="text-[11px] text-slate-400">題庫上有附圖時，抓出來的題目都會完整顯示該圖片</p>
+                                </div>
+
+                                <div id="image-preview-wrapper" class="hidden relative">
+                                    <img id="input-image-preview" src="" alt="題目附圖預覽" class="max-h-48 mx-auto rounded-lg shadow-sm object-contain bg-slate-900">
+                                    <button type="button" onclick="removeFormImage(event)" class="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25 text-xs font-semibold transition cursor-pointer">
+                                        <i class="fa-solid fa-trash-can"></i> 移除此圖片
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                標準答案 <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="input-answer" required placeholder="例如：(B) 管電壓 (kVp)"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                                詳解 / 備註（選填）
+                            </label>
+                            <textarea id="input-explanation" rows="2" placeholder="輸入解題觀念、公式或重點提醒..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500"></textarea>
+                        </div>
+
+                        <button type="submit" id="save-question-submit-btn" class="w-full py-3 px-4 rounded-xl bg-academy-600 hover:bg-academy-500 text-white font-bold text-sm shadow-md shadow-academy-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>儲存題目至題庫</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 右側：現有題庫總覽與管理 -->
+                <div class="lg:col-span-7 space-y-3.5 sm:space-y-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="manage-search-input" oninput="renderManageBankList()" placeholder="搜尋題庫內容、答案或標籤..."
+                                class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500">
+                        </div>
+                        <div class="flex items-center justify-end gap-2 shrink-0">
+                            <button type="button" onclick="confirmClearAllBank()" class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/25 transition cursor-pointer">
+                                全部清空
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="manage-questions-list" class="space-y-3">
+                        <!-- 由 JS 動態渲染所有題庫卡片 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================================= -->
+        <!-- 分頁 3：批次匯入 / AI 智慧辨識 / JSON 備份                 -->
+        <!-- ========================================================= -->
+        <section id="view-batch" class="hidden space-y-4 sm:space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+
+                <!-- 卡片 A：Gemini AI 智慧解析 -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
+                    <div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">AI 智慧解析題庫（支援照片 / PDF / Word / 文字）</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">上傳考卷照片會自動保留附圖並結構化拆解題目與答案</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            指定匯入的預設範圍標籤
+                        </label>
+                        <input type="text" id="ai-default-tags" placeholder="例如：113年模擬考, 綜合練習"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            上傳考卷 / 筆記圖片（選填，辨識後會將此圖片綁定至題目上）
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="document.getElementById('ai-image-input').click()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-2 shrink-0 cursor-pointer">
+                                <i class="fa-solid fa-camera"></i>
+                                <span>選擇考題圖片</span>
+                            </button>
+                            <span id="ai-image-filename" class="text-xs text-slate-400 truncate">尚未選擇圖片</span>
+                            <input type="file" id="ai-image-input" accept="image/*" class="hidden" onchange="handleAiImageSelect(event)">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            或貼上任意格式的考題與解答文字
+                        </label>
+                        <textarea id="ai-raw-text" rows="5" placeholder="直接把整份 PDF 或網頁複製的題目與答案貼在這裡，AI 會自動幫您整理成題庫..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+
+                    <button type="button" id="ai-parse-btn" onclick="runAiSmartExtract()"
+                        class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-sparkles"></i>
+                        <span>啟動 AI 自動辨識並匯入題庫</span>
+                    </button>
+                </div>
+
+                <!-- 卡片 B：快速格式化文字批次匯入 & JSON 完整備份 -->
+                <div class="space-y-4 sm:space-y-6">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                            <h2 class="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                                <i class="fa-solid fa-file-import text-emerald-500"></i>
+                                <span>快速格式化批次匯入</span>
+                            </h2>
+                            <button type="button" onclick="fillBatchTemplate()" class="text-xs text-academy-600 dark:text-academy-400 hover:underline font-medium py-1 cursor-pointer">
+                                填入格式說明
+                            </button>
+                        </div>
+
+                        <textarea id="batch-format-text" rows="5" placeholder="每題之間以 --- 分隔，格式如下：&#10;標籤：範圍名稱, 章節名稱&#10;題目：題幹與選項內容...&#10;答案：標準答案&#10;詳解：解析說明（選填）&#10;---"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+
+                        <button type="button" onclick="importFormattedBatch()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>批次解析匯入</span>
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-3">
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                            <span>題庫完整備份與還原（含所有上傳圖片）</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            所有題目與圖片皆儲存於您的瀏覽器本機空間。建議定期匯出 JSON 備份檔，方便跨裝置或永久保存。
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <button type="button" onclick="exportBankAsJson()" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-download text-academy-500"></i>
+                                <span>匯出完整題庫 (.json)</span>
+                            </button>
+                            <button type="button" onclick="document.getElementById('import-json-input').click()" class="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-folder-open text-amber-500"></i>
+                                <span>匯入題庫檔 (.json/.pdf/.docx)</span>
+                            </button>
+                            <input type="file" id="import-json-input" accept=".json,.pdf,.docx,.doc,.txt,.csv" class="hidden" onchange="importBankFromJson(event)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 隱藏的剪貼簿複製輔助區 -->
+    <textarea id="clipboard-helper" class="fixed -left-[9999px] top-0 opacity-0" aria-hidden="true"></textarea>
+
+    <script>
+        // =========================================================================
+        // 0. PWA 安裝事件監聽（搭配實體 manifest.json 與 icon.png）
+        // =========================================================================
+        let deferredInstallPrompt = null;
+
+        function initPwaInstallPrompt() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                    installBtn.classList.add('flex');
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) installBtn.classList.add('hidden');
+                showToast('已成功安裝「智慧題庫系統」至主畫面！', 'success');
+            });
+        }
+
+        async function triggerPwaInstall() {
+            if (!deferredInstallPrompt) {
+                showToast('請點擊瀏覽器選單中的「加到主畫面」或「安裝應用程式」即可全螢幕開啟！', 'info');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                document.getElementById('pwa-install-btn').classList.add('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 1. 全域狀態（完全乾淨、無預設題庫）
+        // =========================================================================
+        const STORAGE_KEY = 'smart_question_bank_clean_v2';
+        const API_KEY_STORAGE_KEY = 'smart_question_bank_gemini_api_key';
+
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        let questionBank = [];
+        let selectedExtractTags = new Set();
+        let selectedBankSource = 'ALL';
+        let currentExtractedList = [];
+        let showGlobalAnswers = true;
+        let currentFormImageBase64 = '';
+        let quickFeedImageBase64 = '';
+        let aiSelectedImageBase64 = '';
+        let pendingMainModalImages = [];
+
+        let activeImageSearchQueryKeywords = [];
+        let activeImageSearchMatchedIds = null;
+        let activeImageSearchThumb = '';
+
+        // =========================================================================
+        // 2. 初始化與本地儲存管理
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initPwaInstallPrompt();
+            initTheme();
+            updateApiKeyIndicator();
+            loadQuestionsFromStorage();
+            switchTab('extract');
+            refreshAllUI();
+            executeExtraction();
+            setupGlobalPasteListener();
+        });
+
+        function safeStorageGet(key) {
+            try {
+                return window.localStorage.getItem(key);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function safeStorageSet(key, val) {
+            try {
+                window.localStorage.setItem(key, val);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function getActiveGeminiApiKey() {
+            const saved = safeStorageGet(API_KEY_STORAGE_KEY);
+            if (saved && saved.trim()) return saved.trim();
+            return "";
+        }
+
+        function updateApiKeyIndicator() {
+            const hasKey = Boolean(getActiveGeminiApiKey());
+            const dot = document.getElementById('api-key-status-dot');
+            if (dot) {
+                if (hasKey) dot.classList.remove('hidden');
+                else dot.classList.add('hidden');
+            }
+        }
+
+        function openApiKeyModal() {
+            const input = document.getElementById('gemini-api-key-input');
+            input.value = getActiveGeminiApiKey();
+            input.type = 'password';
+            document.getElementById('api-key-eye-icon').className = 'fa-solid fa-eye';
+            document.getElementById('api-key-modal').classList.remove('hidden');
+        }
+
+        function closeApiKeyModal() {
+            document.getElementById('api-key-modal').classList.add('hidden');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('gemini-api-key-input');
+            const icon = document.getElementById('api-key-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        }
+
+        function saveApiKeyFromModal() {
+            const val = document.getElementById('gemini-api-key-input').value.trim();
+            safeStorageSet(API_KEY_STORAGE_KEY, val);
+            updateApiKeyIndicator();
+            closeApiKeyModal();
+            showToast(val ? '已儲存 Gemini API 金鑰！' : '已清除 API 金鑰設定', val ? 'success' : 'info');
+        }
+
+        function clearSavedApiKey() {
+            document.getElementById('gemini-api-key-input').value = '';
+            safeStorageSet(API_KEY_STORAGE_KEY, '');
+            updateApiKeyIndicator();
+            showToast('已清除本機儲存的 API 金鑰', 'info');
+        }
+
+        function loadQuestionsFromStorage() {
+            try {
+                const raw = safeStorageGet(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        questionBank = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('讀取本機題庫失敗');
+            }
+            questionBank = [];
+        }
+
+        function saveQuestionsToStorage() {
+            const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(questionBank));
+            if (!ok) {
+                showToast('瀏覽器儲存空間有限，目前變更已暫存於本次工作階段。', 'warning');
+            }
+        }
+
+        // =========================================================================
+        // 3. 主題切換與 RWD 分頁導覽
+        // =========================================================================
+        function initTheme() {
+            const savedTheme = safeStorageGet('theme_mode');
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('theme-icon');
+            const metaTheme = document.getElementById('pwa-theme-color');
+            if (savedTheme === 'light') {
+                htmlEl.classList.remove('dark');
+                iconEl.className = 'fa-solid fa-moon text-slate-700 text-xs sm:text-sm';
+                if (metaTheme) metaTheme.setAttribute('content', '#f8fafc');
+            } else {
+                htmlEl.classList.add('dark');
+                iconEl.className = 'fa-solid fa-sun text-amber-400 text-xs sm:text-sm';
+                if (metaTheme) metaTheme.setAttribute('content', '#020617');
+            }
+        }
+
+        function toggleTheme() {
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('theme-icon');
+            const metaTheme = document.getElementById('pwa-theme-color');
+            if (htmlEl.classList.contains('dark')) {
+                htmlEl.classList.remove('dark');
+                safeStorageSet('theme_mode', 'light');
+                iconEl.className = 'fa-solid fa-moon text-slate-700 text-xs sm:text-sm';
+                if (metaTheme) metaTheme.setAttribute('content', '#f8fafc');
+            } else {
+                htmlEl.classList.add('dark');
+                safeStorageSet('theme_mode', 'dark');
+                iconEl.className = 'fa-solid fa-sun text-amber-400 text-xs sm:text-sm';
+                if (metaTheme) metaTheme.setAttribute('content', '#020617');
+            }
+        }
+
+        function switchTab(tabName) {
+            const views = ['extract', 'manage', 'batch'];
+            views.forEach(v => {
+                const viewEl = document.getElementById(`view-${v}`);
+                const desktopBtn = document.getElementById(`tab-btn-${v}`);
+                const mobileBtn = document.getElementById(`mobile-tab-btn-${v}`);
+
+                if (v === tabName) {
+                    viewEl.classList.remove('hidden');
+                    if (desktopBtn) {
+                        desktopBtn.classList.add('bg-academy-600', 'text-white', 'shadow-sm');
+                        desktopBtn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+                    }
+                    if (mobileBtn) {
+                        mobileBtn.classList.add('text-academy-600', 'dark:text-academy-400', 'font-semibold');
+                        mobileBtn.classList.remove('text-slate-500', 'dark:text-slate-400', 'font-medium');
+                    }
+                } else {
+                    viewEl.classList.add('hidden');
+                    if (desktopBtn) {
+                        desktopBtn.classList.remove('bg-academy-600', 'text-white', 'shadow-sm');
+                        desktopBtn.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+                    }
+                    if (mobileBtn) {
+                        mobileBtn.classList.remove('text-academy-600', 'dark:text-academy-400', 'font-semibold');
+                        mobileBtn.classList.add('text-slate-500', 'dark:text-slate-400', 'font-medium');
+                    }
+                }
+            });
+
+            if (tabName === 'extract') {
+                renderExtractTags();
+                executeExtraction();
+            } else if (tabName === 'manage') {
+                renderManageBankList();
+                renderQuickTagPills();
+            }
+        }
+
+        function refreshAllUI() {
+            const visibleBank = getActiveScopedBank();
+            document.getElementById('header-total-count').textContent = visibleBank.length;
+            document.getElementById('nav-badge-count').textContent = questionBank.length;
+            const mobileBadge = document.getElementById('mobile-nav-badge-count');
+            if (mobileBadge) mobileBadge.textContent = questionBank.length;
+
+            renderBankSourceBar();
+            renderExtractTags();
+            renderManageBankList();
+            renderQuickTagPills();
+        }
+
+        function getActiveScopedBank() {
+            if (selectedBankSource === 'ALL') {
+                return [...questionBank];
+            }
+            return questionBank.filter(q => (q.sourceBank || '未分類題庫') === selectedBankSource);
+        }
+
+        function renderBankSourceBar() {
+            const bar = document.getElementById('bank-source-bar');
+            const chipsContainer = document.getElementById('bank-source-chips');
+            const badge = document.getElementById('active-source-badge');
+
+            if (questionBank.length === 0) {
+                bar.classList.add('hidden');
+                badge.classList.add('hidden');
+                return;
+            }
+
+            bar.classList.remove('hidden');
+
+            const sourceMap = new Map();
+            questionBank.forEach(q => {
+                const src = q.sourceBank || '自訂題庫';
+                sourceMap.set(src, (sourceMap.get(src) || 0) + 1);
+            });
+
+            if (selectedBankSource !== 'ALL' && !sourceMap.has(selectedBankSource)) {
+                selectedBankSource = 'ALL';
+            }
+
+            if (selectedBankSource !== 'ALL') {
+                badge.textContent = `來源：${selectedBankSource}`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const allBtnActive = selectedBankSource === 'ALL';
+            let html = `
+                <button type="button" onclick="selectBankSource('ALL')"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border cursor-pointer ${
+                        allBtnActive
+                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                    }">
+                    全部題庫 (${questionBank.length})
+                </button>
+            `;
+
+            sourceMap.forEach((count, srcName) => {
+                const active = selectedBankSource === srcName;
+                const safeSrc = escapeHtml(srcName);
+                html += `
+                    <button type="button" onclick="selectBankSource('${escapeJsAttr(srcName)}')"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border flex items-center gap-1 cursor-pointer ${
+                            active
+                            ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                        }">
+                        <i class="fa-solid fa-folder text-[10px]"></i>
+                        <span>${safeSrc}</span>
+                        <span class="opacity-75">(${count})</span>
+                    </button>
+                `;
+            });
+
+            chipsContainer.innerHTML = html;
+        }
+
+        function selectBankSource(sourceName) {
+            selectedBankSource = sourceName;
+            selectedExtractTags.clear();
+            refreshAllUI();
+            executeExtraction();
+        }
+
+        // =========================================================================
+        // 4. 抓題邏輯、範圍篩選與「以圖搜題」引擎
+        // =========================================================================
+        function getAllTagsWithCount() {
+            const tagMap = new Map();
+            const scopedBank = getActiveScopedBank();
+            scopedBank.forEach(q => {
+                (q.tags || []).forEach(tag => {
+                    const clean = tag.trim();
+                    if (clean) {
+                        tagMap.set(clean, (tagMap.get(clean) || 0) + 1);
+                    }
+                });
+            });
+            return Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]);
+        }
+
+        function renderExtractTags() {
+            const container = document.getElementById('extract-tags-container');
+            const tagsList = getAllTagsWithCount();
+
+            if (tagsList.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-400 py-1.5 leading-relaxed">目前尚未匯入題庫，請點擊上方「上傳資料夾 / 上傳題庫檔 / 上傳圖片」開始建立。</span>`;
+                return;
+            }
+
+            const validTagSet = new Set(tagsList.map(t => t[0]));
+            Array.from(selectedExtractTags).forEach(t => {
+                if (!validTagSet.has(t)) selectedExtractTags.delete(t);
+            });
+
+            container.innerHTML = tagsList.map(([tag, count]) => {
+                const isSelected = selectedExtractTags.has(tag);
+                const activeClasses = isSelected
+                    ? 'bg-academy-600 text-white border-academy-600 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-academy-400';
+                return `
+                    <button type="button" onclick="toggleExtractTag('${escapeJsAttr(tag)}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${activeClasses}">
+                        <span># ${escapeHtml(tag)}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleExtractTag(tag) {
+            if (selectedExtractTags.has(tag)) {
+                selectedExtractTags.delete(tag);
+            } else {
+                selectedExtractTags.add(tag);
+            }
+            renderExtractTags();
+            executeExtraction();
+        }
+
+        function selectAllExtractTags() {
+            getAllTagsWithCount().forEach(([tag]) => selectedExtractTags.add(tag));
+            renderExtractTags();
+            executeExtraction();
+        }
+
+        function clearExtractTags() {
+            selectedExtractTags.clear();
+            renderExtractTags();
+            executeExtraction();
+        }
+
+        function clearSearchKeyword() {
+            document.getElementById('extract-keyword').value = '';
+            document.getElementById('clear-keyword-btn').classList.add('hidden');
+            executeExtraction();
+        }
+
+        function resetExtractFilters() {
+            document.getElementById('extract-keyword').value = '';
+            document.getElementById('clear-keyword-btn').classList.add('hidden');
+            document.getElementById('extract-only-images').checked = false;
+            selectedExtractTags.clear();
+            clearImageSearchFilter(false);
+            renderExtractTags();
+            executeExtraction();
+            showToast('已重設抓題篩選條件', 'info');
+        }
+
+        async function handleImageSearchUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            event.target.value = '';
+            try {
+                const compressed = await compressImageFile(file, 1000, 0.85);
+                await runImageSearchWithBase64(compressed);
+            } catch (err) {
+                showToast('圖片讀取失敗，請重試', 'error');
+            }
+        }
+
+        async function runImageSearchWithBase64(base64DataUrl) {
+            if (questionBank.length === 0) {
+                showToast('目前題庫為空，請先上傳題庫後再使用「以圖搜題」！', 'warning');
+                return;
+            }
+
+            const apiKey = getActiveGeminiApiKey();
+            if (!apiKey) {
+                showToast('請先點擊右上角「鑰匙圖示」設定 Gemini API 金鑰以啟用以圖搜題！', 'warning');
+                openApiKeyModal();
+                return;
+            }
+
+            activeImageSearchThumb = base64DataUrl;
+            const statusBox = document.getElementById('image-search-status-box');
+            const thumbEl = document.getElementById('image-search-thumb');
+            const titleEl = document.getElementById('image-search-status-title');
+            const descEl = document.getElementById('image-search-status-desc');
+
+            thumbEl.src = base64DataUrl;
+            titleEl.textContent = '正在分析搜尋圖片內容並比對題庫...';
+            descEl.textContent = 'AI 正在萃取圖片文字與圖表特徵...';
+            statusBox.classList.remove('hidden');
+
+            try {
+                const base64Clean = base64DataUrl.split(',')[1];
+                const bankSummary = questionBank.slice(0, 120).map(q => ({
+                    id: q.id,
+                    hasImage: Boolean(q.image),
+                    snippet: (q.question || '').slice(0, 140)
+                }));
+
+                const payload = {
+                    contents: [{
+                        role: 'user',
+                        parts: [
+                            {
+                                text: `請辨識這張圖片中的考題文字、選項或圖表主題。
+同時比對以下現有題庫清單，找出最相符的題目 ID（matchedIds）以及 3~6 個核心搜尋關鍵字（keywords，繁體中文）。
+現有題庫清單：
+${JSON.stringify(bankSummary)}`
+                            },
+                            {
+                                inlineData: {
+                                    mimeType: 'image/jpeg',
+                                    data: base64Clean
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'OBJECT',
+                            properties: {
+                                recognizedSummary: { type: 'STRING' },
+                                keywords: { type: 'ARRAY', items: { type: 'STRING' } },
+                                matchedIds: { type: 'ARRAY', items: { type: 'STRING' } }
+                            },
+                            required: ['keywords', 'matchedIds']
+                        }
+                    }
+                };
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+                let response = null;
+                const delays = [1000, 2000, 4000];
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok || attempt === delays.length) break;
+                    await new Promise(r => setTimeout(r, delays[attempt]));
+                }
+
+                if (!response || !response.ok) throw new Error('API 連線異常或金鑰無效');
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('無法取得辨識結果');
+
+                const parsed = JSON.parse(jsonText);
+                activeImageSearchQueryKeywords = (parsed.keywords || []).map(k => k.trim().toLowerCase()).filter(Boolean);
+                const validIds = (parsed.matchedIds || []).filter(id => questionBank.some(q => q.id === id));
+                activeImageSearchMatchedIds = validIds.length > 0 ? new Set(validIds) : null;
+
+                titleEl.textContent = `圖片搜尋完成：${parsed.recognizedSummary || '已比對圖片特徵'}`;
+                descEl.textContent = activeImageSearchQueryKeywords.length > 0
+                    ? `比對關鍵字：${activeImageSearchQueryKeywords.join('、')}`
+                    : '已完成題庫比對';
+
+                executeExtraction(true, true);
+            } catch (err) {
+                console.error(err);
+                titleEl.textContent = '圖片辨識失敗';
+                descEl.textContent = '請檢查 Gemini API 金鑰是否正確或網路連線狀態';
+                showToast('圖片搜尋辨識失敗，請確認 API 金鑰設定', 'error');
+            }
+        }
+
+        function clearImageSearchFilter(reExtract = true) {
+            activeImageSearchQueryKeywords = [];
+            activeImageSearchMatchedIds = null;
+            activeImageSearchThumb = '';
+            document.getElementById('image-search-status-box').classList.add('hidden');
+            if (reExtract) executeExtraction();
+        }
+
+        function executeExtraction(notifyUser = false, scrollToResultsOnMobile = false) {
+            const keywordInput = document.getElementById('extract-keyword');
+            const keyword = keywordInput.value.trim().toLowerCase();
+            const clearKwBtn = document.getElementById('clear-keyword-btn');
+            if (keyword) {
+                clearKwBtn.classList.remove('hidden');
+            } else {
+                clearKwBtn.classList.add('hidden');
+            }
+
+            const onlyImages = document.getElementById('extract-only-images').checked;
+
+            let filtered = getActiveScopedBank().filter(q => {
+                if (selectedExtractTags.size > 0) {
+                    const hasMatchingTag = (q.tags || []).some(t => selectedExtractTags.has(t.trim()));
+                    if (!hasMatchingTag) return false;
+                }
+
+                if (keyword) {
+                    const inQuestion = (q.question || '').toLowerCase().includes(keyword);
+                    const inAnswer = (q.answer || '').toLowerCase().includes(keyword);
+                    const inTags = (q.tags || []).some(t => t.toLowerCase().includes(keyword));
+                    const inSource = (q.sourceBank || '').toLowerCase().includes(keyword);
+                    if (!inQuestion && !inAnswer && !inTags && !inSource) return false;
+                }
+
+                if (activeImageSearchMatchedIds || activeImageSearchQueryKeywords.length > 0) {
+                    const idMatched = activeImageSearchMatchedIds ? activeImageSearchMatchedIds.has(q.id) : false;
+                    const textBlob = `${q.question || ''} ${q.answer || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
+                    const kwMatched = activeImageSearchQueryKeywords.some(kw => textBlob.includes(kw));
+                    if (!idMatched && !kwMatched) return false;
+                }
+
+                if (onlyImages && !q.image) {
+                    return false;
+                }
+
+                return true;
+            });
+
+            currentExtractedList = filtered;
+            renderExtractedResults();
+
+            document.getElementById('extracted-result-count').textContent = filtered.length;
+            const scopeParts = [];
+            if (selectedBankSource !== 'ALL') scopeParts.push(`來源：${selectedBankSource}`);
+            if (selectedExtractTags.size > 0) scopeParts.push(Array.from(selectedExtractTags).join('、'));
+            if (keyword) scopeParts.push(`關鍵字「${keyword}」`);
+            if (activeImageSearchMatchedIds || activeImageSearchQueryKeywords.length > 0) scopeParts.push('以圖搜題');
+            if (onlyImages) scopeParts.push('含附圖');
+            document.getElementById('extracted-scope-label').textContent =
+                scopeParts.length > 0 ? `範圍：${scopeParts.join(' + ')}` : '範圍：全部題庫';
+
+            if (notifyUser) {
+                showToast(`已成功為您抓出全部 ${filtered.length} 道符合題目！`, 'success');
+            }
+
+            if (scrollToResultsOnMobile && window.innerWidth < 1024) {
+                const target = document.getElementById('extracted-results-section');
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }
+
+        function renderExtractedResults() {
+            const container = document.getElementById('extracted-questions-list');
+
+            if (questionBank.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-10 text-center space-y-3">
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-academy-500/10 text-academy-500 mx-auto flex items-center justify-center">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl sm:text-2xl"></i>
+                        </div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100">目前題庫為空，請先上傳您的題庫</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                            請從上方點擊或拖曳上傳「資料夾」、「PDF / Word / TXT / CSV / JSON 題庫檔」或「考題圖片」。匯入後勾選範圍即可一次抓出全部題目與答案。
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (currentExtractedList.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-10 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                            <i class="fa-regular fa-folder-open text-xl"></i>
+                        </div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200">找不到符合此條件的題目</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                            請嘗試調整範圍標籤、關鍵字或取消「以圖搜題」篩選。
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = currentExtractedList.map((item, idx) => {
+                const tagsHtml = (item.tags || []).map(t =>
+                    `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-academy-500/10 text-academy-600 dark:text-academy-400 border border-academy-500/20"># ${escapeHtml(t)}</span>`
+                ).join('');
+
+                const imageHtml = item.image ? `
+                    <div class="mt-3.5 mb-2">
+                        <div class="inline-block relative group cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950 shadow-sm max-w-full"
+                             onclick="openImageLightbox('${item.id}')">
+                            <img src="${item.image}" alt="第 ${idx + 1} 題附圖" class="max-h-64 sm:max-h-72 max-w-full object-contain">
+                            <div class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[11px] opacity-90 group-hover:opacity-100 transition flex items-center gap-1 no-print">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i> 放大檢視
+                            </div>
+                        </div>
+                    </div>
+                ` : '';
+
+                const answerHiddenClass = showGlobalAnswers ? '' : 'hidden';
+
+                return `
+                    <article class="animate-card print-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 transition-all">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">
+                                    第 ${idx + 1} 題
+                                </span>
+                                ${item.image ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25"><i class="fa-regular fa-image mr-1"></i>附圖題</span>` : ''}
+                                ${tagsHtml}
+                            </div>
+
+                            <button type="button" onclick="toggleSingleAnswer('ans-box-${item.id}', this)"
+                                class="${showGlobalAnswers ? 'hidden' : ''} px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition cursor-pointer no-print">
+                                <i class="fa-solid fa-eye mr-1"></i> 顯示答案
+                            </button>
+                        </div>
+
+                        <div class="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed font-medium break-words">
+                            ${escapeHtml(item.question)}
+                        </div>
+
+                        ${imageHtml}
+
+                        <div id="ans-box-${item.id}" class="${answerHiddenClass} mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                            <div class="flex items-start gap-2 text-sm">
+                                <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-xs shrink-0 mt-0.5">
+                                    標準答案
+                                </span>
+                                <span class="font-bold text-emerald-700 dark:text-emerald-300 whitespace-pre-line break-words">${escapeHtml(item.answer)}</span>
+                            </div>
+                            ${item.explanation ? `
+                                <div class="flex items-start gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
+                                    <i class="fa-solid fa-lightbulb text-amber-400 mt-0.5 shrink-0"></i>
+                                    <div class="whitespace-pre-line leading-relaxed break-words">${escapeHtml(item.explanation)}</div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function toggleGlobalAnswers() {
+            showGlobalAnswers = !showGlobalAnswers;
+            const btn = document.getElementById('toggle-all-answers-btn');
+            const icon = document.getElementById('toggle-answers-icon');
+            const text = document.getElementById('toggle-answers-text');
+
+            if (showGlobalAnswers) {
+                icon.className = 'fa-solid fa-eye';
+                text.textContent = '顯示答案';
+                btn.className = 'flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer';
+            } else {
+                icon.className = 'fa-solid fa-eye-slash';
+                text.textContent = '隱藏答案(測驗)';
+                btn.className = 'flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/20 cursor-pointer';
+            }
+            renderExtractedResults();
+        }
+
+        function toggleSingleAnswer(boxId, btnEl) {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+            const isHidden = box.classList.contains('hidden');
+            if (isHidden) {
+                box.classList.remove('hidden');
+                btnEl.innerHTML = '<i class="fa-solid fa-eye-slash mr-1"></i> 隱藏答案';
+            } else {
+                box.classList.add('hidden');
+                btnEl.innerHTML = '<i class="fa-solid fa-eye mr-1"></i> 顯示答案';
+            }
+        }
+
+        // =========================================================================
+        // 5. 複製考卷與列印功能
+        // =========================================================================
+        async function copyExtractedExam(includeAnswers) {
+            if (currentExtractedList.length === 0) {
+                showToast('目前沒有可複製的題目！', 'warning');
+                return;
+            }
+
+            const lines = currentExtractedList.map((item, i) => {
+                let block = `${i + 1}. [${(item.tags || []).join(', ')}]\n${item.question}`;
+                if (item.image) {
+                    block += `\n[附圖題]`;
+                }
+                if (includeAnswers) {
+                    block += `\n【答案】：${item.answer}`;
+                    if (item.explanation) {
+                        block += `\n【解析】：${item.explanation}`;
+                    }
+                }
+                return block;
+            });
+
+            const fullText = lines.join('\n\n----------------------------------------\n\n');
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(fullText);
+                } else {
+                    const helper = document.getElementById('clipboard-helper');
+                    helper.value = fullText;
+                    helper.select();
+                    helper.setSelectionRange(0, 99999);
+                    document.execCommand('copy');
+                }
+                showToast(includeAnswers ? '已複製「題目＋標準答案」至剪貼簿！' : '已複製「純測驗考卷」至剪貼簿！', 'success');
+            } catch (err) {
+                showToast('複製失敗，請手動選取文字複製。', 'error');
+            }
+        }
+
+        // =========================================================================
+        // 6. 主畫面直接上傳資料夾、題庫檔、圖片與快速輸入
+        // =========================================================================
+        function toggleQuickFeedDrawer() {
+            const drawer = document.getElementById('quick-feed-drawer');
+            const chevron = document.getElementById('quick-feed-chevron');
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                drawer.classList.remove('hidden');
+                chevron.style.transform = 'rotate(180deg)';
+            } else {
+                drawer.classList.add('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        async function handleQuickFeedImageChange(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                const compressed = await compressImageFile(file, 1100, 0.85);
+                quickFeedImageBase64 = compressed;
+                document.getElementById('qf-img-preview').src = compressed;
+                document.getElementById('qf-img-preview-box').classList.remove('hidden');
+                showToast('已附加圖片，存入後題目上將會顯示此圖片', 'success');
+            } catch (e) {
+                showToast('圖片讀取失敗', 'error');
+            }
+        }
+
+        function clearQuickFeedImage() {
+            quickFeedImageBase64 = '';
+            document.getElementById('qf-img-preview').src = '';
+            document.getElementById('qf-img-preview-box').classList.add('hidden');
+            document.getElementById('qf-image-input').value = '';
+        }
+
+        function submitQuickFeedQuestion() {
+            const tagsRaw = document.getElementById('qf-tags').value.trim();
+            const qText = document.getElementById('qf-question').value.trim();
+            const aText = document.getElementById('qf-answer').value.trim();
+
+            if (!qText || !aText) {
+                showToast('請輸入「題目」與「標準答案」！', 'warning');
+                return;
+            }
+
+            const tags = tagsRaw
+                ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                : ['快速新增'];
+
+            questionBank.unshift({
+                id: 'qf-' + Date.now(),
+                sourceBank: tags[0] || '快速建立題庫',
+                tags,
+                question: qText,
+                answer: aText,
+                explanation: '',
+                image: quickFeedImageBase64,
+                createdAt: Date.now()
+            });
+
+            saveQuestionsToStorage();
+            refreshAllUI();
+
+            tags.forEach(t => selectedExtractTags.add(t));
+            renderExtractTags();
+            executeExtraction();
+
+            document.getElementById('qf-question').value = '';
+            document.getElementById('qf-answer').value = '';
+            clearQuickFeedImage();
+
+            showToast('已存入題庫並自動依該範圍抓出題目！', 'success');
+        }
+
+        async function submitQuickFeedWithAI() {
+            const tagsRaw = document.getElementById('qf-tags').value.trim();
+            const qText = document.getElementById('qf-question').value.trim();
+            const imgData = quickFeedImageBase64;
+
+            if (!qText && !imgData) {
+                showToast('請先輸入題目文字或附加考題圖片！', 'warning');
+                return;
+            }
+
+            showToast('AI 正在自動解析您的題目與答案（並保留附圖）...', 'info');
+            await callGeminiParseAndImport(qText, imgData ? [imgData] : [], tagsRaw, Boolean(imgData));
+            document.getElementById('qf-question').value = '';
+            document.getElementById('qf-answer').value = '';
+            clearQuickFeedImage();
+        }
+
+        async function handleMainDirectBankUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            for (const file of files) {
+                await importBankFileUnified(file);
+            }
+            event.target.value = '';
+        }
+
+        async function handleMainDirectFolderUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            await processUploadedFolderFiles(files);
+            event.target.value = '';
+        }
+
+        async function processUploadedFolderFiles(files) {
+            const validFiles = files.filter(f => {
+                if (f.name.startsWith('.')) return false;
+                return f.type.startsWith('image/') || /\.(pdf|docx|doc|json|txt|csv)$/i.test(f.name);
+            });
+
+            if (validFiles.length === 0) {
+                showToast('資料夾內沒有找到支援的檔案（PDF、Word、圖片、TXT、JSON、CSV）！', 'warning');
+                return;
+            }
+
+            const firstRelPath = validFiles[0].webkitRelativePath || '';
+            const rootFolderName = firstRelPath.includes('/')
+                ? firstRelPath.split('/')[0].trim()
+                : '資料夾匯入題庫';
+
+            showToast(`正在掃描資料夾「${rootFolderName}」（共 ${validFiles.length} 個檔案）...`, 'info');
+
+            let processedFilesCount = 0;
+            const folderAllTags = new Set();
+
+            for (const file of validFiles) {
+                const relPath = file.webkitRelativePath || file.name;
+                const pathParts = relPath.split('/').map(p => p.trim()).filter(Boolean);
+                const subFolders = pathParts.length > 2 ? pathParts.slice(1, -1) : [];
+                const cleanFileName = file.name.replace(/\.[^/.]+$/, '').trim();
+                const fileContextTags = subFolders.length > 0 ? subFolders : [cleanFileName];
+                fileContextTags.forEach(t => folderAllTags.add(t));
+
+                if (file.type.startsWith('image/')) {
+                    const base64 = await compressImageFile(file, 1100, 0.85);
+                    const tags = await callGeminiParseAndImport('', [base64], fileContextTags.join(', '), true, rootFolderName, true);
+                    tags.forEach(t => folderAllTags.add(t));
+                    processedFilesCount++;
+                } else {
+                    const tags = await importBankFileUnified(file, {
+                        overrideBankName: rootFolderName,
+                        extraFolderTags: fileContextTags,
+                        silent: true
+                    });
+                    (tags || []).forEach(t => folderAllTags.add(t));
+                    processedFilesCount++;
+                }
+            }
+
+            if (processedFilesCount > 0) {
+                selectedBankSource = rootFolderName;
+                selectedExtractTags = new Set(folderAllTags);
+                saveQuestionsToStorage();
+                refreshAllUI();
+                executeExtraction();
+                showToast(`資料夾「${rootFolderName}」已全部載入（處理 ${processedFilesCount} 個檔案），已抓出全部題目！`, 'success');
+            }
+        }
+
+        async function traverseFileTreeEntry(entry, pathPrefix = '') {
+            if (entry.isFile) {
+                return new Promise((resolve) => {
+                    entry.file((file) => {
+                        try {
+                            Object.defineProperty(file, 'webkitRelativePath', {
+                                value: pathPrefix ? `${pathPrefix}/${file.name}` : file.name
+                            });
+                        } catch (e) {}
+                        resolve([file]);
+                    }, () => resolve([]));
+                });
+            } else if (entry.isDirectory) {
+                const dirReader = entry.createReader();
+                const allEntries = [];
+                const readBatch = () => new Promise((resolve) => {
+                    dirReader.readEntries(async (entries) => {
+                        if (!entries.length) {
+                            resolve();
+                        } else {
+                            allEntries.push(...entries);
+                            await readBatch();
+                            resolve();
+                        }
+                    }, () => resolve());
+                });
+                await readBatch();
+                const nestedFiles = [];
+                const nextPrefix = pathPrefix ? `${pathPrefix}/${entry.name}` : entry.name;
+                for (const child of allEntries) {
+                    const filesFromChild = await traverseFileTreeEntry(child, nextPrefix);
+                    nestedFiles.push(...filesFromChild);
+                }
+                return nestedFiles;
+            }
+            return [];
+        }
+
+        function handleMainCardDragOver(event) {
+            event.preventDefault();
+            const card = document.getElementById('main-extract-control-card');
+            card.classList.add('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
+        }
+
+        function handleMainCardDragLeave(event) {
+            event.preventDefault();
+            const card = document.getElementById('main-extract-control-card');
+            card.classList.remove('ring-2', 'ring-academy-500', 'bg-sky-50/40', 'dark:bg-slate-800');
+        }
+
+        async function handleMainCardDrop(event) {
+            event.preventDefault();
+            handleMainCardDragLeave(event);
+
+            const items = Array.from(event.dataTransfer?.items || []);
+            const entries = items.map(item => item.webkitGetAsEntry ? item.webkitGetAsEntry() : null).filter(Boolean);
+            const hasDirectory = entries.some(entry => entry.isDirectory);
+
+            if (hasDirectory) {
+                const collectedFiles = [];
+                for (const entry of entries) {
+                    const files = await traverseFileTreeEntry(entry, '');
+                    collectedFiles.push(...files);
+                }
+                await processUploadedFolderFiles(collectedFiles);
+                return;
+            }
+
+            const files = Array.from(event.dataTransfer?.files || []);
+            if (files.length === 0) return;
+
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+            const bankFiles = files.filter(f => /\.(pdf|docx|doc|json|txt|csv)$/i.test(f.name));
+
+            if (imageFiles.length > 0) {
+                await openMainImageActionModalWithFiles(imageFiles);
+            } else if (bankFiles.length > 0) {
+                for (const bf of bankFiles) {
+                    await importBankFileUnified(bf);
+                }
+            } else {
+                showToast('不支援的格式，請拖曳資料夾、圖片或 PDF / Word / JSON / TXT / CSV 題庫檔！', 'warning');
+            }
+        }
+
+        async function handleMainDirectImageUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            await openMainImageActionModalWithFiles(files);
+            event.target.value = '';
+        }
+
+        async function openMainImageActionModalWithFiles(imageFiles) {
+            pendingMainModalImages = [];
+            const grid = document.getElementById('modal-image-preview-grid');
+            grid.innerHTML = '';
+
+            for (const file of imageFiles) {
+                const base64 = await compressImageFile(file, 1100, 0.85);
+                pendingMainModalImages.push(base64);
+                const img = document.createElement('img');
+                img.src = base64;
+                img.className = 'h-24 rounded-lg border border-slate-300 dark:border-slate-700 object-contain bg-slate-900';
+                grid.appendChild(img);
+            }
+
+            document.getElementById('modal-manual-q-form').classList.add('hidden');
+            document.getElementById('modal-image-tags-input').value = '';
+            document.getElementById('modal-manual-q-text').value = '';
+            document.getElementById('modal-manual-a-text').value = '';
+            document.getElementById('modal-manual-exp-text').value = '';
+            document.getElementById('main-image-action-modal').classList.remove('hidden');
+        }
+
+        function closeMainImageActionModal() {
+            document.getElementById('main-image-action-modal').classList.add('hidden');
+            pendingMainModalImages = [];
+        }
+
+        function toggleModalManualForm() {
+            const form = document.getElementById('modal-manual-q-form');
+            form.classList.toggle('hidden');
+        }
+
+        async function confirmMainModalImageSearch() {
+            if (pendingMainModalImages.length === 0) return;
+            const targetImg = pendingMainModalImages[0];
+            closeMainImageActionModal();
+            await runImageSearchWithBase64(targetImg);
+        }
+
+        async function confirmMainModalAiExtract() {
+            if (pendingMainModalImages.length === 0) return;
+            const tagsRaw = document.getElementById('modal-image-tags-input').value.trim();
+            const imagesCopy = [...pendingMainModalImages];
+            closeMainImageActionModal();
+            showToast(`正在使用 AI 辨識 ${imagesCopy.length} 張圖片中的題目與答案（並保留原圖）...`, 'info');
+            for (let i = 0; i < imagesCopy.length; i++) {
+                await callGeminiParseAndImport('', [imagesCopy[i]], tagsRaw, true, '', i < imagesCopy.length - 1);
+            }
+        }
+
+        function confirmMainModalManualSave() {
+            if (pendingMainModalImages.length === 0) return;
+            const tagsRaw = document.getElementById('modal-image-tags-input').value.trim();
+            const qText = document.getElementById('modal-manual-q-text').value.trim();
+            const aText = document.getElementById('modal-manual-a-text').value.trim();
+            const expText = document.getElementById('modal-manual-exp-text').value.trim();
+
+            if (!qText || !aText) {
+                showToast('請填寫這張圖片的「題目內容」與「標準答案」！', 'warning');
+                return;
+            }
+
+            const tags = tagsRaw
+                ? tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                : ['圖片題庫'];
+
+            pendingMainModalImages.forEach((imgData, idx) => {
+                questionBank.unshift({
+                    id: 'imgq-' + Date.now() + '-' + idx,
+                    sourceBank: tags[0] || '圖片題庫',
+                    tags,
+                    question: pendingMainModalImages.length > 1 ? `${qText} (圖 ${idx + 1})` : qText,
+                    answer: aText,
+                    explanation: expText,
+                    image: imgData,
+                    createdAt: Date.now()
+                });
+            });
+
+            saveQuestionsToStorage();
+            refreshAllUI();
+            tags.forEach(t => selectedExtractTags.add(t));
+            renderExtractTags();
+            executeExtraction();
+            closeMainImageActionModal();
+            showToast('已儲存圖片題目並立即依範圍抓出！', 'success');
+        }
+
+        function detectAutoTagsFromText(text, fallbackTag) {
+            const detected = new Set();
+            const chapterMatches = text.match(/第[一二三四五六七八九十百0-9]+[章節單元篇回]/g);
+            if (chapterMatches) {
+                chapterMatches.slice(0, 2).forEach(m => detected.add(m));
+            }
+            const bracketMatch = text.match(/^[\[【]([^\]】]{2,15})[\]】]/);
+            if (bracketMatch) {
+                detected.add(bracketMatch[1].trim());
+            }
+            if (detected.size === 0 && fallbackTag) {
+                detected.add(fallbackTag);
+            }
+            return Array.from(detected);
+        }
+
+        function parseCsvLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    inQuotes = !inQuotes;
+                } else if (ch === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        async function extractContentFromPdfFile(file) {
+            if (!window.pdfjsLib) {
+                throw new Error('PDF 解析元件尚未載入完成，請稍後再試');
+            }
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+            const pageSnapshots = {};
+            const maxPages = Math.min(pdf.numPages, 40);
+
+            for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+                const pageStr = textContent.items.map(item => item.str).join(' ');
+
+                let hasEmbeddedImage = false;
+                try {
+                    const opList = await page.getOperatorList();
+                    const OPS = window.pdfjsLib.OPS;
+                    hasEmbeddedImage = opList.fnArray.some(
+                        fn => fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject
+                    );
+                } catch (e) {}
+
+                if (hasEmbeddedImage) {
+                    try {
+                        const viewport = page.getViewport({ scale: 1.3 });
+                        const canvas = document.createElement('canvas');
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        const ctx = canvas.getContext('2d');
+                        await page.render({ canvasContext: ctx, viewport }).promise;
+                        pageSnapshots[pageNum] = canvas.toDataURL('image/jpeg', 0.8);
+                    } catch (e) {}
+                }
+
+                if (pageStr.trim()) {
+                    fullText += `\n--- [PAGE_${pageNum}] ${hasEmbeddedImage ? '(此頁含圖表)' : ''} ---\n${pageStr}\n`;
+                }
+            }
+            return { fullText: fullText.trim(), pageSnapshots };
+        }
+
+        async function extractContentFromDocxFile(file) {
+            if (!window.mammoth) {
+                throw new Error('Word 解析元件尚未載入完成，請稍後再試');
+            }
+            const arrayBuffer = await file.arrayBuffer();
+            const extractedImages = [];
+
+            const htmlResult = await window.mammoth.convertToHtml(
+                { arrayBuffer },
+                {
+                    convertImage: window.mammoth.images.imgElement((image) => {
+                        return image.read('base64').then((imageBuffer) => {
+                            const dataUrl = `data:${image.contentType};base64,${imageBuffer}`;
+                            const imgIdx = extractedImages.length + 1;
+                            extractedImages.push(dataUrl);
+                            return { src: `[DOCX_IMG_${imgIdx}]` };
+                        });
+                    })
+                }
+            );
+
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = htmlResult.value || '';
+            tempDiv.querySelectorAll('img').forEach(img => {
+                const marker = img.getAttribute('src') || '';
+                img.replaceWith(` ${marker} `);
+            });
+            const plainTextWithMarkers = (tempDiv.textContent || tempDiv.innerText || '').trim();
+            return { fullText: plainTextWithMarkers, extractedImages };
+        }
+
+        async function importBankFileUnified(file, options = {}) {
+            const { overrideBankName = '', extraFolderTags = [], silent = false } = options;
+            const fileName = file.name.toLowerCase();
+            const cleanBankName = overrideBankName || file.name.replace(/\.[^/.]+$/, '').trim() || file.name;
+            const folderTagsPrefix = Array.isArray(extraFolderTags) ? extraFolderTags.filter(Boolean) : [];
+
+            if (fileName.endsWith('.pdf')) {
+                if (!silent) showToast(`正在讀取 PDF 文件「${file.name}」並交由 AI 智慧解析題庫...`, 'info');
+                try {
+                    const { fullText, pageSnapshots } = await extractContentFromPdfFile(file);
+                    if (!fullText) {
+                        if (!silent) showToast('此 PDF 似乎是純掃描圖片檔（無內嵌文字），請截圖後使用「上傳圖片」辨識！', 'warning');
+                        return [];
+                    }
+                    return await callGeminiParseAndImport(
+                        fullText,
+                        [],
+                        folderTagsPrefix.join(', '),
+                        false,
+                        cleanBankName,
+                        silent,
+                        { pdfPageSnapshots: pageSnapshots }
+                    );
+                } catch (err) {
+                    console.error(err);
+                    if (!silent) showToast(`PDF 讀取失敗：${err.message || '請確認檔案未加密'}`, 'error');
+                    return [];
+                }
+            }
+
+            if (fileName.endsWith('.docx') || fileName.endsWith('.doc')) {
+                if (!silent) {
+                    showToast(`正在讀取 Word 文件「${file.name}」並解析題目與附圖...`, 'info');
+                }
+                try {
+                    const { fullText, extractedImages } = await extractContentFromDocxFile(file);
+                    if (!fullText) {
+                        if (!silent) showToast('無法從此 Word 檔案讀取到文字內容，請確認檔案為標準 .docx 格式。', 'warning');
+                        return [];
+                    }
+                    return await callGeminiParseAndImport(
+                        fullText,
+                        [],
+                        folderTagsPrefix.join(', '),
+                        false,
+                        cleanBankName,
+                        silent,
+                        { docxImages: extractedImages }
+                    );
+                } catch (err) {
+                    console.error(err);
+                    if (!silent) showToast('Word 文件解析失敗，請將檔案另存為 .docx 或 .pdf 後再試！', 'error');
+                    return [];
+                }
+            }
+
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+
+                reader.onload = (e) => {
+                    const content = e.target.result;
+                    if (fileName.endsWith('.json')) {
+                        try {
+                            const parsed = JSON.parse(content);
+                            if (!Array.isArray(parsed)) throw new Error('JSON 格式錯誤');
+                            let added = 0;
+                            const importedTags = new Set(folderTagsPrefix);
+                            parsed.forEach(item => {
+                                if (item.question && item.answer) {
+                                    const baseTags = Array.isArray(item.tags) && item.tags.length > 0
+                                        ? item.tags.map(t => String(t).trim()).filter(Boolean)
+                                        : detectAutoTagsFromText(String(item.question), cleanBankName);
+                                    const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                                    mergedTags.forEach(t => importedTags.add(t));
+                                    questionBank.unshift({
+                                        id: 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                        sourceBank: overrideBankName || item.sourceBank || cleanBankName,
+                                        tags: mergedTags,
+                                        question: String(item.question),
+                                        answer: String(item.answer),
+                                        explanation: item.explanation ? String(item.explanation) : '',
+                                        image: item.image || '',
+                                        createdAt: item.createdAt || Date.now()
+                                    });
+                                    added++;
+                                }
+                            });
+                            if (added === 0) throw new Error('無有效題目');
+                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
+                            resolve(Array.from(importedTags));
+                        } catch (err) {
+                            if (!silent) showToast('JSON 題庫格式錯誤，請確認檔案內容。', 'error');
+                            resolve([]);
+                        }
+                    } else if (fileName.endsWith('.csv')) {
+                        const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                        let added = 0;
+                        const importedTags = new Set(folderTagsPrefix);
+                        lines.forEach((line, idx) => {
+                            const cols = parseCsvLine(line);
+                            if (idx === 0 && (cols[0]?.includes('標籤') || cols[1]?.includes('題目'))) return;
+                            if (cols.length >= 3 && cols[1] && cols[2]) {
+                                const baseTags = cols[0]
+                                    ? cols[0].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                                    : detectAutoTagsFromText(cols[1], cleanBankName);
+                                const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                                mergedTags.forEach(t => importedTags.add(t));
+                                questionBank.unshift({
+                                    id: 'csv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                    sourceBank: cleanBankName,
+                                    tags: mergedTags,
+                                    question: cols[1].replace(/\\n/g, '\n'),
+                                    answer: cols[2],
+                                    explanation: cols[3] ? cols[3].replace(/\\n/g, '\n') : '',
+                                    image: cols[4] && cols[4].startsWith('data:image') ? cols[4] : '',
+                                    createdAt: Date.now()
+                                });
+                                added++;
+                            }
+                        });
+                        if (added > 0) {
+                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
+                            resolve(Array.from(importedTags));
+                        } else {
+                            if (!silent) showToast('CSV 無法解析，格式需為：標籤,題目,答案,詳解', 'error');
+                            resolve([]);
+                        }
+                    } else {
+                        const blocks = content.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
+                        let added = 0;
+                        const importedTags = new Set(folderTagsPrefix);
+                        let currentSectionTag = '';
+
+                        blocks.forEach(block => {
+                            const tagMatch = block.match(/^(?:標籤|範圍|分類|章節)[：:]\s*(.+)$/m);
+                            const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
+                            const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
+
+                            if (!ansMatch && block.length <= 40) {
+                                currentSectionTag = block.replace(/^[#【\[\s]+|[】\]\s]+$/g, '').trim();
+                                return;
+                            }
+
+                            let qText = block
+                                .replace(/^(?:標籤|範圍|分類|章節)[：:].*$/gm, '')
+                                .replace(/^(?:答案|解答)[：:].*$/gm, '')
+                                .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
+                                .replace(/^(?:題目|題幹)[：:]\s*/m, '')
+                                .trim();
+
+                            if (qText && ansMatch) {
+                                let baseTags = [];
+                                if (tagMatch) {
+                                    baseTags = tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean);
+                                } else {
+                                    baseTags = detectAutoTagsFromText(qText, currentSectionTag || cleanBankName);
+                                }
+                                const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                                mergedTags.forEach(t => importedTags.add(t));
+                                questionBank.unshift({
+                                    id: 'txt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                                    sourceBank: cleanBankName,
+                                    tags: mergedTags,
+                                    question: qText,
+                                    answer: ansMatch[1].trim(),
+                                    explanation: expMatch ? expMatch[1].trim() : '',
+                                    image: '',
+                                    createdAt: Date.now()
+                                });
+                                added++;
+                            }
+                        });
+                        if (added > 0) {
+                            if (!silent) activateUploadedBank(cleanBankName, importedTags, added);
+                            resolve(Array.from(importedTags));
+                        } else {
+                            if (!silent) showToast('TXT 題庫格式不符，請確認每題以 --- 分隔並包含「答案：」欄位。', 'error');
+                            resolve([]);
+                        }
+                    }
+                };
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        function activateUploadedBank(bankName, importedTagsSet, addedCount) {
+            selectedBankSource = bankName;
+            selectedExtractTags = new Set(importedTagsSet);
+            saveQuestionsToStorage();
+            refreshAllUI();
+            executeExtraction();
+            showToast(`已載入題庫「${bankName}」（共 ${addedCount} 題），已自動抓出全部題目！`, 'success');
+        }
+
+        function openTagManagerModal() {
+            renderTagManagerList();
+            document.getElementById('tag-manager-modal').classList.remove('hidden');
+        }
+
+        function closeTagManagerModal() {
+            document.getElementById('tag-manager-modal').classList.add('hidden');
+        }
+
+        function renderTagManagerList() {
+            const listEl = document.getElementById('tag-manager-list');
+            const tagsList = getAllTagsWithCount();
+            if (tagsList.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">目前沒有可管理的標籤</p>`;
+                return;
+            }
+            listEl.innerHTML = tagsList.map(([tag, count], idx) => `
+                <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                    <input type="text" id="tag-rename-input-${idx}" value="${escapeHtml(tag)}"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-academy-500">
+                    <span class="text-[11px] text-slate-400 shrink-0">${count} 題</span>
+                    <button type="button" onclick="renameTagItem('${escapeJsAttr(tag)}', 'tag-rename-input-${idx}')"
+                        class="px-2.5 py-1.5 rounded-lg bg-academy-600 hover:bg-academy-500 text-white text-xs font-semibold transition shrink-0 cursor-pointer">
+                        改名
+                    </button>
+                    <button type="button" onclick="deleteTagItem('${escapeJsAttr(tag)}')"
+                        class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15 text-xs transition shrink-0 cursor-pointer" title="移除此標籤">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renameTagItem(oldTag, inputId) {
+            const newTag = document.getElementById(inputId)?.value.trim();
+            if (!newTag || newTag === oldTag) return;
+
+            const scopedIds = new Set(getActiveScopedBank().map(q => q.id));
+            questionBank.forEach(q => {
+                if (scopedIds.has(q.id) && Array.isArray(q.tags)) {
+                    q.tags = Array.from(new Set(q.tags.map(t => t.trim() === oldTag ? newTag : t.trim())));
+                }
+            });
+
+            if (selectedExtractTags.has(oldTag)) {
+                selectedExtractTags.delete(oldTag);
+                selectedExtractTags.add(newTag);
+            }
+
+            saveQuestionsToStorage();
+            refreshAllUI();
+            executeExtraction();
+            renderTagManagerList();
+            showToast(`已將範圍標籤「${oldTag}」更新為「${newTag}」`, 'success');
+        }
+
+        function deleteTagItem(targetTag) {
+            const scopedIds = new Set(getActiveScopedBank().map(q => q.id));
+            questionBank.forEach(q => {
+                if (scopedIds.has(q.id) && Array.isArray(q.tags)) {
+                    q.tags = q.tags.filter(t => t.trim() !== targetTag);
+                    if (q.tags.length === 0) {
+                        q.tags = [q.sourceBank || '未分類'];
+                    }
+                }
+            });
+            selectedExtractTags.delete(targetTag);
+            saveQuestionsToStorage();
+            refreshAllUI();
+            executeExtraction();
+            renderTagManagerList();
+            showToast(`已移除標籤「${targetTag}」`, 'info');
+        }
+
+        // =========================================================================
+        // 7. 題目新增、編輯、刪除與圖片壓縮上傳
+        // =========================================================================
+        function setupGlobalPasteListener() {
+            document.addEventListener('paste', async (e) => {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.indexOf('image') !== -1) {
+                        const file = items[i].getAsFile();
+                        if (file) {
+                            e.preventDefault();
+                            const manageVisible = !document.getElementById('view-manage').classList.contains('hidden');
+                            const extractVisible = !document.getElementById('view-extract').classList.contains('hidden');
+                            const qfDrawerOpen = !document.getElementById('quick-feed-drawer').classList.contains('hidden');
+
+                            if (manageVisible) {
+                                await processImageFileForForm(file);
+                                showToast('已從剪貼簿貼上圖片！', 'success');
+                            } else if (extractVisible && qfDrawerOpen) {
+                                const compressed = await compressImageFile(file, 1100, 0.85);
+                                quickFeedImageBase64 = compressed;
+                                document.getElementById('qf-img-preview').src = compressed;
+                                document.getElementById('qf-img-preview-box').classList.remove('hidden');
+                                showToast('已將剪貼簿圖片附加至快速輸入區！', 'success');
+                            } else if (extractVisible) {
+                                await openMainImageActionModalWithFiles([file]);
+                            }
+                        }
+                        break;
+                    }
+                }
+            });
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById('image-dropzone').classList.add('border-academy-500', 'bg-academy-500/5');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById('image-dropzone').classList.remove('border-academy-500', 'bg-academy-500/5');
+        }
+
+        async function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('image-dropzone').classList.remove('border-academy-500', 'bg-academy-500/5');
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+                await processImageFileForForm(file);
+            } else {
+                showToast('請拖曳有效的圖片檔案（JPG / PNG / WebP）', 'warning');
+            }
+        }
+
+        async function handleImageFileChange(e) {
+            const file = e.target.files?.[0];
+            if (file) {
+                await processImageFileForForm(file);
+            }
+        }
+
+        function compressImageFile(file, maxWidth = 1100, quality = 0.82) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = event.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function processImageFileForForm(file) {
+            try {
+                const compressedBase64 = await compressImageFile(file, 1100, 0.85);
+                currentFormImageBase64 = compressedBase64;
+                document.getElementById('input-image-preview').src = compressedBase64;
+                document.getElementById('image-upload-placeholder').classList.add('hidden');
+                document.getElementById('image-preview-wrapper').classList.remove('hidden');
+            } catch (err) {
+                showToast('圖片處理失敗，請換一張圖片重試。', 'error');
+            }
+        }
+
+        function removeFormImage(e) {
+            if (e) e.stopPropagation();
+            currentFormImageBase64 = '';
+            document.getElementById('input-image-file').value = '';
+            document.getElementById('input-image-preview').src = '';
+            document.getElementById('image-preview-wrapper').classList.add('hidden');
+            document.getElementById('image-upload-placeholder').classList.remove('hidden');
+        }
+
+        function renderQuickTagPills() {
+            const container = document.getElementById('quick-tag-pills');
+            const tagsList = getAllTagsWithCount().slice(0, 12);
+            if (tagsList.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = tagsList.map(([tag]) => `
+                <button type="button" onclick="appendTagToInput('${escapeJsAttr(tag)}')"
+                    class="px-2.5 py-1 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-academy-500/15 text-slate-600 dark:text-slate-300 hover:text-academy-500 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                    + ${escapeHtml(tag)}
+                </button>
+            `).join('');
+        }
+
+        function appendTagToInput(tag) {
+            const input = document.getElementById('input-tags');
+            const existing = input.value.split(/[,，、]+/).map(s => s.trim()).filter(Boolean);
+            if (!existing.includes(tag)) {
+                existing.push(tag);
+                input.value = existing.join(', ');
+            }
+        }
+
+        function handleSaveQuestion(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-question-id').value;
+            const tagsRaw = document.getElementById('input-tags').value;
+            const questionText = document.getElementById('input-question').value.trim();
+            const answerText = document.getElementById('input-answer').value.trim();
+            const explanationText = document.getElementById('input-explanation').value.trim();
+
+            const tags = tagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean);
+            if (tags.length === 0 || !questionText || !answerText) {
+                showToast('請完整填寫範圍標籤、題目與標準答案！', 'warning');
+                return;
+            }
+
+            if (editId) {
+                const idx = questionBank.findIndex(q => q.id === editId);
+                if (idx !== -1) {
+                    questionBank[idx] = {
+                        ...questionBank[idx],
+                        tags,
+                        question: questionText,
+                        answer: answerText,
+                        explanation: explanationText,
+                        image: currentFormImageBase64
+                    };
+                    showToast('題目已更新完成！', 'success');
+                }
+            } else {
+                questionBank.unshift({
+                    id: 'q-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                    sourceBank: tags[0] || '手動建立題庫',
+                    tags,
+                    question: questionText,
+                    answer: answerText,
+                    explanation: explanationText,
+                    image: currentFormImageBase64,
+                    createdAt: Date.now()
+                });
+                showToast('已成功將新題目存入題庫！', 'success');
+            }
+
+            saveQuestionsToStorage();
+            resetQuestionForm();
+            refreshAllUI();
+        }
+
+        function editQuestion(id) {
+            const item = questionBank.find(q => q.id === id);
+            if (!item) return;
+
+            switchTab('manage');
+            document.getElementById('edit-question-id').value = item.id;
+            document.getElementById('input-tags').value = (item.tags || []).join(', ');
+            document.getElementById('input-question').value = item.question;
+            document.getElementById('input-answer').value = item.answer;
+            document.getElementById('input-explanation').value = item.explanation || '';
+
+            if (item.image) {
+                currentFormImageBase64 = item.image;
+                document.getElementById('input-image-preview').src = item.image;
+                document.getElementById('image-upload-placeholder').classList.add('hidden');
+                document.getElementById('image-preview-wrapper').classList.remove('hidden');
+            } else {
+                removeFormImage();
+            }
+
+            document.getElementById('form-editor-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-500"></i><span>編輯現有題目</span>`;
+            document.getElementById('save-question-submit-btn').innerHTML = `<i class="fa-solid fa-check"></i><span>更新此題目</span>`;
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetQuestionForm() {
+            document.getElementById('question-form').reset();
+            document.getElementById('edit-question-id').value = '';
+            removeFormImage();
+            document.getElementById('form-editor-title').innerHTML = `<i class="fa-solid fa-circle-plus text-academy-500"></i><span>餵入新題型與答案</span>`;
+            document.getElementById('save-question-submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>儲存題目至題庫</span>`;
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+        }
+
+        function deleteQuestion(id) {
+            questionBank = questionBank.filter(q => q.id !== id);
+            saveQuestionsToStorage();
+            refreshAllUI();
+            executeExtraction();
+            showToast('已刪除該道題目', 'info');
+        }
+
+        let clearConfirmPending = false;
+        function confirmClearAllBank() {
+            if (!clearConfirmPending) {
+                clearConfirmPending = true;
+                showToast('請再點擊一次「全部清空」以確認刪除所有題庫資料！', 'warning');
+                setTimeout(() => { clearConfirmPending = false; }, 4000);
+                return;
+            }
+            clearConfirmPending = false;
+            questionBank = [];
+            selectedExtractTags.clear();
+            clearImageSearchFilter(false);
+            saveQuestionsToStorage();
+            refreshAllUI();
+            executeExtraction();
+            showToast('已清空所有題庫資料', 'info');
+        }
+
+        function renderManageBankList() {
+            const container = document.getElementById('manage-questions-list');
+            const query = (document.getElementById('manage-search-input')?.value || '').trim().toLowerCase();
+
+            const filtered = questionBank.filter(q => {
+                if (!query) return true;
+                return (q.question || '').toLowerCase().includes(query) ||
+                       (q.answer || '').toLowerCase().includes(query) ||
+                       (q.tags || []).some(t => t.toLowerCase().includes(query));
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-400">
+                        目前題庫中沒有題目，請使用上方表單新增或上傳題庫檔案。
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm hover:border-academy-500/40 transition">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${item.image ? `<span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 text-[10px] font-bold"><i class="fa-regular fa-image mr-0.5"></i>含附圖</span>` : ''}
+                            ${(item.tags || []).map(t => `<span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">#${escapeHtml(t)}</span>`).join('')}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="editQuestion('${item.id}')" title="編輯題目" class="p-2 rounded-lg text-slate-400 hover:text-academy-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                                <i class="fa-solid fa-pen text-xs"></i>
+                            </button>
+                            <button type="button" onclick="deleteQuestion('${item.id}')" title="刪除題目" class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="mt-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 line-clamp-3 whitespace-pre-line font-medium break-words">
+                        ${escapeHtml(item.question)}
+                    </p>
+
+                    <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+                        <span class="text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+                            答：${escapeHtml(item.answer)}
+                        </span>
+                        ${item.image ? `<button type="button" onclick="openImageLightbox('${item.id}')" class="text-academy-500 hover:underline shrink-0 text-[11px] py-0.5 cursor-pointer">檢視圖片</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================================
+        // 8. 批次匯入、JSON 備份與 Gemini AI 智慧解析
+        // =========================================================================
+        function fillBatchTemplate() {
+            document.getElementById('batch-format-text').value =
+`標籤：科目名稱, 第一章
+題目：在此輸入題幹與選項 (A) ... (B) ... (C) ... (D) ...
+答案：(A) 正確答案內容
+詳解：在此輸入詳解說明（選填）
+---`;
+        }
+
+        function importFormattedBatch() {
+            const raw = document.getElementById('batch-format-text').value.trim();
+            if (!raw) {
+                showToast('請先輸入或貼上格式化題目文字！', 'warning');
+                return;
+            }
+
+            const blocks = raw.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
+            let addedCount = 0;
+
+            blocks.forEach(block => {
+                const tagMatch = block.match(/^(?:標籤|範圍|分類)[：:]\s*(.+)$/m);
+                const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
+                const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
+
+                let qText = block
+                    .replace(/^(?:標籤|範圍|分類)[：:].*$/gm, '')
+                    .replace(/^(?:答案|解答)[：:].*$/gm, '')
+                    .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
+                    .replace(/^(?:題目|題幹)[：:]\s*/m, '')
+                    .trim();
+
+                if (qText && ansMatch) {
+                    const tags = tagMatch
+                        ? tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                        : ['批次匯入'];
+                    questionBank.unshift({
+                        id: 'batch-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                        sourceBank: tags[0] || '批次匯入題庫',
+                        tags,
+                        question: qText,
+                        answer: ansMatch[1].trim(),
+                        explanation: expMatch ? expMatch[1].trim() : '',
+                        image: '',
+                        createdAt: Date.now()
+                    });
+                    addedCount++;
+                }
+            });
+
+            if (addedCount > 0) {
+                saveQuestionsToStorage();
+                refreshAllUI();
+                document.getElementById('batch-format-text').value = '';
+                showToast(`成功批次匯入 ${addedCount} 道題目！`, 'success');
+                switchTab('extract');
+            } else {
+                showToast('無法解析題目，請確認每題包含「題目」與「答案：」欄位。', 'error');
+            }
+        }
+
+        function exportBankAsJson() {
+            if (questionBank.length === 0) {
+                showToast('目前題庫是空的，無需匯出。', 'warning');
+                return;
+            }
+            const dataStr = JSON.stringify(questionBank, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `題庫備份_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已下載完整題庫備份檔！', 'success');
+        }
+
+        async function importBankFromJson(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            await importBankFileUnified(file);
+            e.target.value = '';
+        }
+
+        async function handleAiImageSelect(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                aiSelectedImageBase64 = await compressImageFile(file, 1200, 0.85);
+                document.getElementById('ai-image-filename').textContent = file.name;
+                showToast('已載入考題圖片，準備進行 AI 辨識並保留附圖', 'info');
+            } catch (err) {
+                showToast('圖片載入失敗', 'error');
+            }
+        }
+
+        async function runAiSmartExtract() {
+            const rawText = document.getElementById('ai-raw-text').value.trim();
+            const defaultTagsRaw = document.getElementById('ai-default-tags').value.trim();
+
+            if (!rawText && !aiSelectedImageBase64) {
+                showToast('請貼上題目文字，或上傳一張考題圖片！', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('ai-parse-btn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>AI 正在深度解析題型與答案中...</span>`;
+
+            try {
+                await callGeminiParseAndImport(rawText, aiSelectedImageBase64 ? [aiSelectedImageBase64] : [], defaultTagsRaw, Boolean(aiSelectedImageBase64));
+                document.getElementById('ai-raw-text').value = '';
+                aiSelectedImageBase64 = '';
+                document.getElementById('ai-image-filename').textContent = '尚未選擇圖片';
+                document.getElementById('ai-image-input').value = '';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        async function callGeminiParseAndImport(rawText, base64DataUrlList, defaultTagsRaw, attachDirectImage = false, overrideBankName = '', silent = false, mediaContext = {}) {
+            const apiKey = getActiveGeminiApiKey();
+            if (!apiKey) {
+                if (!silent) {
+                    showToast('請先點擊右上角「鑰匙圖示」設定 Gemini API 金鑰以啟用 AI 解析！', 'warning');
+                    openApiKeyModal();
+                }
+                return [];
+            }
+
+            const { pdfPageSnapshots = {}, docxImages = [] } = mediaContext;
+            const userTags = defaultTagsRaw
+                ? defaultTagsRaw.split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
+                : [];
+
+            const parts = [
+                {
+                    text: `你是一個專業的台灣考試題庫整理助理。請從提供的文字或考卷/講義圖片中，完整萃取出每一道題目、選項、正確答案、簡短解析，以及該題所屬的章節/範圍標籤（tags，請使用繁體中文，若有明確章節標題請作為標籤）。
+【圖片綁定規則】：
+1. 如果內容來自 PDF 且帶有 [PAGE_X] (此頁含圖表) 標記，且該題目需要看圖作答（例如「如圖所示」、「觀察附圖」或該頁含重要圖表），請在 sourcePageNumber 填入對應的頁碼數字 X（否則填 0）。
+2. 如果內容來自 Word 且題目附近出現 [DOCX_IMG_Y] 標記，請在 docxImageIndex 填入對應的圖片編號 Y（否則填 0）。
+3. 若原文或圖片中未標示答案，請根據專業知識推導並給出正確答案。
+${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
+                }
+            ];
+
+            (base64DataUrlList || []).forEach(dataUrl => {
+                if (dataUrl && dataUrl.includes(',')) {
+                    const base64Clean = dataUrl.split(',')[1];
+                    parts.push({
+                        inlineData: {
+                            mimeType: 'image/jpeg',
+                            data: base64Clean
+                        }
+                    });
+                }
+            });
+
+            const payload = {
+                contents: [{ role: 'user', parts }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                tags: { type: 'ARRAY', items: { type: 'STRING' } },
+                                question: { type: 'STRING' },
+                                answer: { type: 'STRING' },
+                                explanation: { type: 'STRING' },
+                                sourcePageNumber: { type: 'INTEGER' },
+                                docxImageIndex: { type: 'INTEGER' }
+                            },
+                            required: ['question', 'answer']
+                        }
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            try {
+                let response = null;
+                const delays = [1000, 2000, 4000];
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok || attempt === delays.length) break;
+                    await new Promise(r => setTimeout(r, delays[attempt]));
+                }
+
+                if (!response || !response.ok) {
+                    throw new Error('API 回應異常或金鑰無效');
+                }
+
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('無法取得解析結果');
+
+                const extractedItems = JSON.parse(jsonText);
+                if (!Array.isArray(extractedItems) || extractedItems.length === 0) {
+                    if (!silent) showToast('AI 未能在內容中辨識出有效題目，請確認文件內容或圖片清晰度。', 'warning');
+                    return [];
+                }
+
+                const allNewTags = new Set(userTags);
+                const aiBankName = overrideBankName || (userTags[0] || 'AI智慧辨識題庫');
+                extractedItems.forEach((item) => {
+                    const mergedTags = Array.from(new Set([...userTags, ...(item.tags || [])]));
+                    const finalTags = mergedTags.length > 0 ? mergedTags : [aiBankName];
+                    finalTags.forEach(t => allNewTags.add(t));
+
+                    let attachedImage = '';
+                    if (attachDirectImage && base64DataUrlList && base64DataUrlList.length > 0) {
+                        attachedImage = base64DataUrlList[0];
+                    } else if (item.docxImageIndex && item.docxImageIndex > 0 && docxImages[item.docxImageIndex - 1]) {
+                        attachedImage = docxImages[item.docxImageIndex - 1];
+                    } else if (item.sourcePageNumber && item.sourcePageNumber > 0 && pdfPageSnapshots[item.sourcePageNumber]) {
+                        attachedImage = pdfPageSnapshots[item.sourcePageNumber];
+                    }
+
+                    const cleanQuestionText = String(item.question || '').replace(/\[DOCX_IMG_\d+\]/g, '').trim();
+
+                    questionBank.unshift({
+                        id: 'ai-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                        sourceBank: aiBankName,
+                        tags: finalTags,
+                        question: cleanQuestionText,
+                        answer: item.answer,
+                        explanation: item.explanation || '',
+                        image: attachedImage,
+                        createdAt: Date.now()
+                    });
+                });
+
+                if (!silent) {
+                    selectedBankSource = aiBankName;
+                    saveQuestionsToStorage();
+                    refreshAllUI();
+
+                    selectedExtractTags = allNewTags;
+                    renderExtractTags();
+                    executeExtraction();
+
+                    showToast(`已從「${aiBankName}」成功解析並匯入 ${extractedItems.length} 道題目！`, 'success');
+                }
+                return Array.from(allNewTags);
+            } catch (err) {
+                console.error(err);
+                if (!silent) showToast('AI 解析失敗（請確認 Gemini API 金鑰是否正確或網路連線狀態）。', 'error');
+                return [];
+            }
+        }
+
+        // =========================================================================
+        // 9. 圖片燈箱、Toast 訊息與字串防呆工具
+        // =========================================================================
+        function openImageLightbox(questionId) {
+            const item = questionBank.find(q => q.id === questionId);
+            if (!item || !item.image) return;
+            document.getElementById('lightbox-img').src = item.image;
+            document.getElementById('lightbox-caption').textContent = item.question.split('\n')[0];
+            document.getElementById('image-lightbox-modal').classList.remove('hidden');
+        }
+
+        function closeImageLightbox() {
+            document.getElementById('image-lightbox-modal').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colorMap = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warning: 'bg-amber-600 text-white border-amber-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            const iconMap = {
+                success: 'fa-circle-check',
+                warning: 'fa-triangle-exclamation',
+                error: 'fa-circle-xmark',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium animate-card ${colorMap[type] || colorMap.info}`;
+            toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info} shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 260);
+            }, 3400);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeJsAttr(str) {
+            return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
