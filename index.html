@@ -2817,9 +2817,9 @@ async function runAiRefineCurrentResults() {
 
     updateBatchProgress(true, 'AI 正在為您精準抓題與補答案...', `正在分析目前篩選出的 ${targetBatch.length} 筆資料...`, 40);
     try {
-        const promptText = kw
-            ? `請從以下內容中，找出所有與「${kw}」相關的考題，整理出完整題幹、選項、標準答案與簡短詳解：\n\n${combinedText}`
-            : `請將以下內容整理成一題一題的結構化考題（包含完整題幹、選項、標準答案與簡短詳解）：\n\n${combinedText}`;
+       const promptText = kw
+            ? `請從以下內容中，找出所有與「${kw}」章節或主題相關的考題，整理出完整題幹、選項、標準答案與簡短詳解，並為每題標記對應的章節/主題標籤（例如：胸腔、輻射防護、半值層）：\n\n${combinedText}`
+            : `請將以下內容整理成一題一題的結構化考題（包含完整題幹、選項、標準答案與簡短詳解），並為每題自動分類並標記對應的章節/主題標籤：\n\n${combinedText}`;
         const res = await callGeminiParseAndImport(promptText, [], kw || 'AI精選題庫', false, 'AI 智慧搜題結果', false);
         if (res.addedCount > 0) {
             showToast(`AI 已整理出 ${res.addedCount} 道完整題目！`, 'success');
