@@ -338,12 +338,13 @@
                     <div class="p-3.5 rounded-2xl bg-gradient-to-br from-academy-500/10 to-indigo-500/10 border border-academy-500/30 space-y-2.5">
                         <div class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-white">
                             <i class="fa-solid fa-book-open text-academy-500"></i>
-                            <span>貼上課本範圍，自動找出相關題目</span>
+                            <span>輸入主題或課本範圍，自動整理相關題目</span>
                         </div>
                         <textarea id="scope-input" rows="3"
-                            placeholder="可以貼：章節標題、目錄、課本段落、關鍵字，或直接輸入「第3-5章」「第45-80頁」&#10;（Ctrl+Enter 快速搜尋）"
+                            placeholder="可以輸入：「幫我整理乳房攝影的所有題目」、章節標題、課本段落，或「第3-5章」「第45-80頁」&#10;（Ctrl+Enter 快速搜尋）"
                             class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500"></textarea>
                         <div class="flex flex-wrap gap-1.5 text-[11px]">
+                            <button type="button" onclick="fillScopeExample('乳房攝影')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：乳房攝影</button>
                             <button type="button" onclick="fillScopeExample('第3章')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第3章</button>
                             <button type="button" onclick="fillScopeExample('第2-4章')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第2-4章</button>
                             <button type="button" onclick="fillScopeExample('第45-80頁')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第45-80頁</button>
@@ -1363,6 +1364,7 @@ ${JSON.stringify(bankSummary)}`
         }
 
         function renderExtractedResults() {
+            if (renderGroupedExamView()) return;
             const container = document.getElementById('extracted-questions-list');
 
             if (questionBank.length === 0) {
@@ -1488,6 +1490,7 @@ ${JSON.stringify(bankSummary)}`
         // 5. 複製考卷功能
         // =========================================================================
         async function copyExtractedExam(includeAnswers) {
+            if (currentExtractedList.some(q => q.examSubject)) return copyGroupedExam(includeAnswers);
             if (currentExtractedList.length === 0) {
                 showToast('目前沒有可複製的題目！', 'warning');
                 return;
@@ -1957,7 +1960,7 @@ ${JSON.stringify(bankSummary)}`
                 if (onProgress) onProgress(`正在讀取 PDF 第 ${pageNum}/${totalPages} 頁...`, (pageNum / totalPages) * 0.25);
                 const page = await pdf.getPage(pageNum);
                 const textContent = await page.getTextContent();
-                const pageStr = textContent.items.map(item => item.str).join(' ').trim();
+                const pageStr = textContent.items.map(item => item.str + (item.hasEOL ? '\n' : '')).join(' ').trim();
 
                 let hasEmbeddedImage = false;
                 try {
@@ -2051,6 +2054,8 @@ ${JSON.stringify(bankSummary)}`
         // 1. PDF 檔案：純本地抽取每一頁文字（0 API 消耗、極速入庫）
         if (fileName.endsWith('.pdf')) {
             const pageRecords = await extractContentFromPdfFile(file, onChunkProgress);
+            const examRes = tryImportExamPdf(file, pageRecords, cleanBankName, folderTagsPrefix, silent);
+            if (examRes) return examRes;
             if (pageRecords.length === 0) {
                 if (!silent) updateBatchProgress(false);
                 return { addedCount: 0, tags: [], error: 'PDF 內容為空' };
@@ -2899,7 +2904,7 @@ async function runAiRefineCurrentResults() {
                 w.set(t, Math.max(w.get(t) || 0, v));
             };
             text.split(/[\s,，、;；\n。:：()（）\[\]【】]+/).forEach(t => { if (t.length <= 12) put(t, Math.min(t.length, 4) + 1); });
-            if (window.Intl && Intl.Segmenter) {
+            if (text.trim().length > 20 && window.Intl && Intl.Segmenter) {
                 const seg = new Intl.Segmenter('zh-TW', { granularity: 'word' });
                 for (const s of seg.segment(text)) if (s.isWordLike) put(s.segment, Math.min(s.segment.length, 4));
             }
@@ -2928,7 +2933,10 @@ async function runAiRefineCurrentResults() {
             if (s.terms.size) {
                 const text = `${q.question || ''} ${q.answer || ''} ${q.explanation || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
                 let ts = 0, n = 0, long = false;
-                s.terms.forEach((wt, t) => { if (text.includes(t)) { ts += wt; n++; hits.push(t); if (t.length >= 4) long = true; } });
+                s.terms.forEach((wt, t) => {
+                    if (text.includes(t)) { ts += wt; n++; hits.push(t); if (t.length >= 4) long = true; }
+                    else if (t.length >= 4 && /^[\u4e00-\u9fff]+$/.test(t) && text.includes(t.slice(0, 2)) && text.includes(t.slice(-2))) { ts += wt * 0.6; n++; hits.push(t); long = true; }
+                });
                 const need = s.terms.size <= 3 ? 1 : 2;
                 if (n >= need || long) score += ts;
             }
@@ -2990,7 +2998,8 @@ async function runAiRefineCurrentResults() {
             if (!raw) { clearScope(true); return; }
             if (questionBank.length === 0) { showToast('題庫還是空的，請先匯入題庫再指定課本範圍喔！', 'warning'); return; }
             const { pages, chapters, rest } = parseScopeInput(raw);
-            const terms = buildScopeTerms(rest);
+            const terms = buildScopeTerms(cleanNaturalQuery(rest));
+            expandScopeAliases(terms);
             if (!pages.length && !chapters.length && terms.size === 0) { showToast('看不出範圍，請輸入章節、頁碼或關鍵字。', 'warning'); return; }
             activeScope = { pages, chapters, terms };
             selectedExtractTags.clear();
@@ -3041,6 +3050,199 @@ async function runAiRefineCurrentResults() {
         document.getElementById('scope-input').addEventListener('keydown', e => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyScope(); }
         });
+
+        // ===== 國考題逐題拆分、依科目/年份場次分組 =====
+        const CN_IDX = ['一','二','三','四','五','六','七','八','九','十'];
+
+        function cleanExamText(t) {
+            return t.replace(/代號\s*[:：]\s*\d+/g, ' ')
+                .replace(/頁次\s*[:：]\s*\d+\s*[-－—]\s*\d+/g, ' ')
+                .replace(/(?:^|\s)第\s*\d+\s*頁(?:\s*[,，]?\s*共\s*\d+\s*頁)?/g, ' ')
+                .replace(/[ \t\u3000]+/g, ' ');
+        }
+
+        function formatExamQuestion(t) {
+            let s = t.replace(/\r/g, '');
+            s = s.replace(/([\u4e00-\u9fff，。、；：？！）])[ \t]*\n[ \t]*(?=[\u4e00-\u9fff（])/g, '$1');
+            s = s.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s{2,}/g, ' ');
+            s = s.replace(/\s*[(（]([A-DＡ-Ｄ])[)）]\s*|(?:^|\s+)([A-DＡ-Ｄ])[.．、]\s*/g, (m, a, b) => '\n' + (a || b) + '. ');
+            return s.trim();
+        }
+
+        function splitExamQuestionsFromPages(pageRecords) {
+            let full = ''; const marks = [];
+            pageRecords.forEach(p => { marks.push({ pos: full.length, page: p.pageNum }); full += cleanExamText(p.text || '') + '\n'; });
+            const starts = []; let pos = 0;
+            for (let n = 1; n <= 150; n++) {
+                const re = new RegExp('(^|\\s)' + n + '\\s*[.．、](?:\\s+|(?=[^\\d\\s]))', 'g');
+                re.lastIndex = pos; let m, found = -1;
+                while ((m = re.exec(full))) {
+                    const idx = m.index + m[1].length;
+                    const win = full.slice(idx + String(n).length, idx + 700);
+                    const am = win.search(/[(（]?[AＡ][)）.．、]/);
+                    if (am >= 0 && /[(（]?[BＢ][)）.．、]/.test(win.slice(am + 2)) &&
+                        !new RegExp('(^|\\s)' + (n + 1) + '\\s*[.．、]').test(win.slice(0, am))) { found = idx; break; }
+                }
+                if (found >= 0) { starts.push({ n, idx: found }); pos = found + 1; }
+            }
+            const out = [];
+            starts.forEach((st, i) => {
+                const end = i + 1 < starts.length ? starts[i + 1].idx : full.length;
+                let raw = full.slice(st.idx, end).replace(new RegExp('^\\s*' + st.n + '\\s*[.．、]\\s*'), '');
+                raw = raw.split(/試題結束|＊{3,}|\*{3,}/)[0];
+                const text = formatExamQuestion(raw);
+                if (text.length < 6) return;
+                let page = pageRecords[0]?.pageNum || 1;
+                marks.forEach(mk => { if (mk.pos <= st.idx) page = mk.page; });
+                out.push({ n: st.n, text, page });
+            });
+            return out;
+        }
+
+        function parseExamMeta(fileName, folderTags = []) {
+            const base = fileName.replace(/\.[^/.]+$/, '').trim();
+            const m = base.match(/^(\d{3})(\d{3})[_\-\s]+(?:\d+[_\-\s]+)?(.+)$/);
+            let year = '', sess = '', subject = '';
+            if (m) {
+                year = m[1];
+                sess = ({ '020': '第一次', '090': '第二次' })[m[2]] || `(${m[2]})`;
+                subject = m[3];
+            } else {
+                const y = base.match(/(1\d{2})\s*年/); if (y) year = y[1];
+                const sm = base.match(/第\s*([一二12])\s*次/);
+                if (sm) sess = '第' + ({ '1': '一', '一': '一', '2': '二', '二': '二' })[sm[1]] + '次';
+                subject = base;
+            }
+            subject = subject.replace(/[（(].*$/, '').replace(/[_\s]*(?:試題|題目|ANS|答案)$/i, '').trim();
+            if (!subject) subject = folderTags[0] || base;
+            return { subject, session: year ? `${year}年${sess}` : sess };
+        }
+
+        function tryImportExamPdf(file, pageRecords, bankName, folderTags, silent) {
+            const qs = splitExamQuestionsFromPages(pageRecords);
+            if (qs.length < 5) return null;
+            const meta = parseExamMeta(file.name, folderTags);
+            const snap = {}; pageRecords.forEach(p => { if (p.snapshot) snap[p.pageNum] = p.snapshot; });
+            const tags = Array.from(new Set([meta.subject, meta.session].filter(Boolean)));
+            qs.forEach(q => {
+                const needsFigure = /如圖|下圖|上圖|圖中|附圖|圖示|如右圖|如左圖/.test(q.text);
+                questionBank.unshift({
+                    id: `exam-${Date.now()}-${q.n}-${Math.random().toString(36).substring(2, 6)}`,
+                    sourceBank: bankName, tags,
+                    question: q.text, answer: '（本檔未附答案）', explanation: '',
+                    image: needsFigure ? (snap[q.page] || '') : '',
+                    examSubject: meta.subject, examSession: meta.session, examNo: q.n,
+                    sourceFile: file.name, createdAt: Date.now()
+                });
+            });
+            if (!silent) { updateBatchProgress(false); activateUploadedBank(bankName, new Set(tags), qs.length); }
+            return { addedCount: qs.length, tags, error: '' };
+        }
+
+        function sessKey(s) {
+            const y = +((s.match(/(\d{3})/) || [])[1] || 0);
+            return y * 10 + (s.includes('第一次') ? 1 : s.includes('第二次') ? 2 : 9);
+        }
+
+        function groupExamItems(list) {
+            const subj = new Map();
+            list.forEach(q => {
+                const a = q.examSubject || '其他題目', b = q.examSession || '（未標示場次）';
+                if (!subj.has(a)) subj.set(a, new Map());
+                const sm = subj.get(a); if (!sm.has(b)) sm.set(b, []);
+                sm.get(b).push(q);
+            });
+            return [...subj.entries()].map(([subject, sm]) => ({
+                subject,
+                sessions: [...sm.entries()].sort((x, y) => sessKey(x[0]) - sessKey(y[0]))
+                    .map(([session, items]) => ({ session, items: items.sort((p, q) => (p.examNo || 0) - (q.examNo || 0)) }))
+            }));
+        }
+
+        function examCardHtml(item) {
+            const hideAns = !showGlobalAnswers;
+            const noAns = /^（本檔未附答案）/.test(item.answer || '');
+            return `
+            <article class="animate-card print-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">${item.examNo ? `第 ${item.examNo} 題` : '題目'}</span>
+                        ${item.image ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25"><i class="fa-regular fa-image mr-1"></i>附圖題</span>` : ''}
+                        ${scopeBadge(item)}
+                    </div>
+                    <button type="button" onclick="toggleSingleAnswer('ans-box-${item.id}', this)" class="${hideAns ? '' : 'hidden'} px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-slate-600 dark:text-slate-300 transition cursor-pointer no-print">
+                        <i class="fa-solid fa-eye mr-1"></i> 顯示答案
+                    </button>
+                </div>
+                <div class="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed break-words">${highlightTerms(item.question)}</div>
+                ${item.image ? `<div class="mt-3"><div class="inline-block cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-950 max-w-full" onclick="openImageLightbox('${item.id}')"><img src="${item.image}" alt="附圖" class="max-h-56 max-w-full object-contain"></div></div>` : ''}
+                ${item.sourceFile ? `<div class="mt-2.5"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-500 dark:text-slate-400 max-w-full truncate"><i class="fa-regular fa-file-pdf"></i>${escapeHtml(item.sourceFile)}</span></div>` : ''}
+                <div id="ans-box-${item.id}" class="${hideAns ? 'hidden' : ''} mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-sm">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-xs mr-2">標準答案</span>
+                    <span class="${noAns ? 'text-slate-400' : 'font-bold text-emerald-700 dark:text-emerald-300'} whitespace-pre-line">${escapeHtml(item.answer)}</span>
+                    ${item.explanation ? `<div class="mt-2 text-xs text-slate-600 dark:text-slate-400 whitespace-pre-line">${escapeHtml(item.explanation)}</div>` : ''}
+                </div>
+            </article>`;
+        }
+
+        function renderGroupedExamView() {
+            if (!currentExtractedList.some(q => q.examSubject)) return false;
+            const groups = groupExamItems(currentExtractedList);
+            document.getElementById('extracted-questions-list').innerHTML = groups.map((g, gi) => {
+                const total = g.sessions.reduce((n, s) => n + s.items.length, 0);
+                return `<section class="space-y-3">
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white pt-3">${CN_IDX[gi] || (gi + 1)}、 ${escapeHtml(g.subject)} <span class="text-xs font-medium text-slate-400">（${total} 題）</span></h3>
+                    ${g.sessions.map(s => `<div class="space-y-2.5">
+                        <h4 class="text-sm font-bold text-academy-600 dark:text-academy-400">【${escapeHtml(s.session)}】</h4>
+                        ${s.items.map(examCardHtml).join('')}
+                    </div>`).join('')}
+                </section>`;
+            }).join('');
+            return true;
+        }
+
+        async function copyGroupedExam(includeAnswers) {
+            const out = [];
+            groupExamItems(currentExtractedList).forEach((g, gi) => {
+                out.push(`${CN_IDX[gi] || (gi + 1)}、 ${g.subject}`);
+                g.sessions.forEach(sess => {
+                    out.push(`【${sess.session}】`);
+                    sess.items.forEach(q => {
+                        let b = `第 ${q.examNo || '?'} 題\n${q.question}`;
+                        if (q.image) b += '\n[附圖題]';
+                        if (includeAnswers && q.answer && !/^（本檔未附答案）/.test(q.answer)) b += `\n【答案】：${q.answer}`;
+                        if (q.sourceFile) b += `\n（${q.sourceFile}）`;
+                        out.push(b);
+                    });
+                });
+            });
+            const text = out.join('\n\n');
+            try {
+                if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+                else { const h = document.getElementById('clipboard-helper'); h.value = text; h.select(); h.setSelectionRange(0, 99999); document.execCommand('copy'); }
+                showToast('已依「科目／年份場次」格式複製整理結果！', 'success');
+            } catch (e) { showToast('複製失敗，請手動選取文字複製。', 'error'); }
+        }
+
+        const SCOPE_ALIASES = {
+            '乳房攝影': ['乳房x光', 'mammograph', 'mammo', '乳房造影', '乳癌篩檢'],
+            '乳房x光': ['乳房攝影', 'mammograph'],
+            'mammography': ['乳房攝影', '乳房x光'],
+            '磁振造影': ['mri', 'magnetic resonance', '核磁共振', '磁振'],
+            '超音波': ['ultrasound', 'sonograph'],
+            '核子醫學': ['nuclear medicine', '放射性藥物']
+        };
+        function expandScopeAliases(terms) {
+            [...terms.keys()].forEach(t => (SCOPE_ALIASES[t] || []).forEach(a => { if (!terms.has(a)) terms.set(a, 3); }));
+        }
+        function cleanNaturalQuery(s) {
+            const c = s.replace(/^\s*(請幫我|幫我|麻煩你?|請)/, ' ')
+                .replace(/整理出|整理|找出|搜尋|抓出|列出|查詢/g, ' ')
+                .replace(/有關|關於|相關的?/g, ' ')
+                .replace(/的?(?:所有|全部)的?(?:題目|考題|試題|題)?|的?(?:題目|考題|試題)/g, ' ')
+                .replace(/\s+/g, ' ').trim();
+            return c || s;
+        }
 
         function escapeHtml(str) {
             return String(str || '')
