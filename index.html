@@ -2711,10 +2711,10 @@ ${JSON.stringify(bankSummary)}`
 
         async function callGeminiJsonWithRetry(apiKey, payload) {
     // 同時相容 AQ. (Vertex Express) 與 AIzaSy (AI Studio) 並自動切換可用模型
-    const endpointUrls = [
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`
-    ];
+const endpointUrls = [
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`
+];
 
     let lastErrMsg = 'API 連線失敗';
     for (const apiUrl of endpointUrls) {
