@@ -334,6 +334,35 @@
                         </button>
                     </div>
 
+                    <!-- 課本範圍搜題 -->
+                    <div class="p-3.5 rounded-2xl bg-gradient-to-br from-academy-500/10 to-indigo-500/10 border border-academy-500/30 space-y-2.5">
+                        <div class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-white">
+                            <i class="fa-solid fa-book-open text-academy-500"></i>
+                            <span>貼上課本範圍，自動找出相關題目</span>
+                        </div>
+                        <textarea id="scope-input" rows="3"
+                            placeholder="可以貼：章節標題、目錄、課本段落、關鍵字，或直接輸入「第3-5章」「第45-80頁」&#10;（Ctrl+Enter 快速搜尋）"
+                            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-academy-500"></textarea>
+                        <div class="flex flex-wrap gap-1.5 text-[11px]">
+                            <button type="button" onclick="fillScopeExample('第3章')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第3章</button>
+                            <button type="button" onclick="fillScopeExample('第2-4章')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第2-4章</button>
+                            <button type="button" onclick="fillScopeExample('第45-80頁')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：第45-80頁</button>
+                            <button type="button" onclick="fillScopeExample('X光 管電壓 半值層 輻射防護')" class="px-2 py-1 rounded-lg bg-white/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">例：關鍵字</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="applyScope()" class="flex-1 py-2.5 rounded-xl bg-academy-600 hover:bg-academy-500 text-white text-sm font-semibold shadow-sm cursor-pointer">
+                                <i class="fa-solid fa-magnifying-glass mr-1"></i> 找出相關題目
+                            </button>
+                            <button type="button" onclick="aiExpandScope()" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer" title="請 AI 補充同義詞與相關名詞">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> AI 擴充
+                            </button>
+                        </div>
+                        <div id="scope-status-box" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-700 dark:text-emerald-300">
+                            <span id="scope-status-text" class="truncate"></span>
+                            <button type="button" onclick="clearScope(true)" class="shrink-0 underline cursor-pointer">取消範圍</button>
+                        </div>
+                    </div>
+
                     <!-- 快速餵入題庫 / 上傳圖片與資料夾區塊 -->
                     <div class="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-dashed border-academy-300 dark:border-slate-600 space-y-2.5">
                         <div class="flex items-center justify-between">
@@ -539,6 +568,11 @@
     <i class="fa-solid fa-wand-magic-sparkles"></i>
     <span>AI 整理/搜題</span>
 </button>
+
+                            <button type="button" id="quiz-mode-btn" onclick="toggleQuizMode()"
+                                class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-eye"></i><span>答案：顯示</span>
+                            </button>
 
                             <button type="button" onclick="copyExtractedExam(true)" title="複製題目與標準答案"
                                 class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
@@ -1171,6 +1205,7 @@
             executeExtraction();
         }
         function resetExtractFilters() {
+            clearScope(false);
             document.getElementById('extract-keyword').value = '';
             document.getElementById('clear-keyword-btn').classList.add('hidden');
             document.getElementById('extract-only-images').checked = false;
@@ -1303,10 +1338,11 @@ ${JSON.stringify(bankSummary)}`
                     if (!idMatched && !kwMatched) return false;
                 }
                 if (onlyImages && !q.image) return false;
+                if (!scopeMatches(q)) return false;
                 return true;
             });
 
-            currentExtractedList = filtered;
+            currentExtractedList = sortByScope(filtered);
             renderExtractedResults();
 
             document.getElementById('extracted-result-count').textContent = filtered.length;
@@ -1316,6 +1352,7 @@ ${JSON.stringify(bankSummary)}`
             if (keyword) scopeParts.push(`關鍵字「${keyword}」`);
             if (activeImageSearchMatchedIds || activeImageSearchQueryKeywords.length > 0) scopeParts.push('以圖搜題');
             if (onlyImages) scopeParts.push('含附圖');
+            if (activeScope) scopeParts.push('課本範圍');
             document.getElementById('extracted-scope-label').textContent =
                 scopeParts.length > 0 ? `範圍：${scopeParts.join(' + ')}` : '範圍：全部題庫';
 
@@ -1385,7 +1422,7 @@ ${JSON.stringify(bankSummary)}`
                                     第 ${idx + 1} 題
                                 </span>
                                 ${item.image ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25"><i class="fa-regular fa-image mr-1"></i>附圖題</span>` : ''}
-                                ${tagsHtml}
+                                ${tagsHtml}${scopeBadge(item)}
                             </div>
 
                             <button type="button" onclick="toggleSingleAnswer('ans-box-${item.id}', this)"
@@ -1395,7 +1432,7 @@ ${JSON.stringify(bankSummary)}`
                         </div>
 
                         <div class="text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed font-medium break-words">
-                            ${escapeHtml(item.question)}
+                            ${highlightTerms(item.question)}
                         </div>
 
                         ${imageHtml}
@@ -2828,6 +2865,183 @@ async function runAiRefineCurrentResults() {
         updateBatchProgress(false);
     }
 }
+        // ===== 課本範圍搜題 =====
+        let activeScope = null;
+        const scopeCache = new Map();
+        const SCOPE_STOP = new Set(['以下','下列','何者','正確','錯誤','的是','可以','我們','如果','因為','所以','或是','以及','關於','包括','包含','敘述','選項','答案','下面','何種','為何','之一','其中','需要','使用','進行','以上','不是','都是','這個','那個']);
+
+        function cnNumToInt(s) {
+            if (/^\d+$/.test(s)) return +s;
+            const m = {零:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+            if (s === '十') return 10;
+            if (s.includes('十')) { const [a, b] = s.split('十'); return (a ? m[a] : 1) * 10 + (b ? m[b] : 0); }
+            return m[s] ?? NaN;
+        }
+
+        function parseScopeInput(raw) {
+            const pages = [], chapters = [];
+            let rest = raw;
+            rest = rest.replace(/(?:第\s*)?(\d{1,4})\s*(?:[-~–—]|至|到)\s*(\d{1,4})\s*頁|[pP]{1,2}\.?\s*(\d{1,4})\s*(?:[-~–—]|至|到)\s*(\d{1,4})/g,
+                (m, a, b, c, d) => { const x = +(a || c), y = +(b || d); pages.push([Math.min(x, y), Math.max(x, y)]); return ' '; });
+            rest = rest.replace(/第\s*(\d{1,4})\s*頁/g, (m, a) => { pages.push([+a, +a]); return ' '; });
+            rest = rest.replace(/第\s*([一二三四五六七八九十\d]+)\s*(?:[-~–—]|至|到)\s*第?\s*([一二三四五六七八九十\d]+)\s*[章節單元篇]/g,
+                (m, a, b) => { const x = cnNumToInt(a), y = cnNumToInt(b); if (!isNaN(x) && !isNaN(y)) chapters.push([Math.min(x, y), Math.max(x, y)]); return ' '; });
+            rest = rest.replace(/第\s*([一二三四五六七八九十\d]+)\s*[章節單元篇]/g,
+                (m, a) => { const x = cnNumToInt(a); if (!isNaN(x)) chapters.push([x, x]); return ' '; });
+            return { pages, chapters, rest };
+        }
+
+        function buildScopeTerms(text) {
+            const w = new Map();
+            const put = (t, v) => {
+                t = t.trim().toLowerCase();
+                if (t.length < 2 || SCOPE_STOP.has(t) || /^\d+$/.test(t)) return;
+                w.set(t, Math.max(w.get(t) || 0, v));
+            };
+            text.split(/[\s,，、;；\n。:：()（）\[\]【】]+/).forEach(t => { if (t.length <= 12) put(t, Math.min(t.length, 4) + 1); });
+            if (window.Intl && Intl.Segmenter) {
+                const seg = new Intl.Segmenter('zh-TW', { granularity: 'word' });
+                for (const s of seg.segment(text)) if (s.isWordLike) put(s.segment, Math.min(s.segment.length, 4));
+            }
+            return new Map([...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 120));
+        }
+
+        function pageOfQuestion(q) {
+            const m = (q.question || '').match(/第\s*(\d+)\s*頁/);
+            return m ? +m[1] : null;
+        }
+
+        function scoreQuestionForScope(q) {
+            const s = activeScope; let score = 0; const hits = [];
+            if (s.pages.length) {
+                const p = pageOfQuestion(q);
+                if (p !== null && s.pages.some(([a, b]) => p >= a && p <= b)) { score += 6; hits.push(`第${p}頁`); }
+            }
+            if (s.chapters.length) {
+                const blob = `${(q.tags || []).join(' ')} ${q.sourceBank || ''} ${(q.question || '').slice(0, 200)}`;
+                const re = /第\s*([一二三四五六七八九十\d]+)\s*[章節單元篇]/g; let m;
+                while ((m = re.exec(blob))) {
+                    const n = cnNumToInt(m[1]);
+                    if (s.chapters.some(([a, b]) => n >= a && n <= b)) { score += 6; hits.push(m[0].replace(/\s/g, '')); break; }
+                }
+            }
+            if (s.terms.size) {
+                const text = `${q.question || ''} ${q.answer || ''} ${q.explanation || ''} ${(q.tags || []).join(' ')}`.toLowerCase();
+                let ts = 0, n = 0, long = false;
+                s.terms.forEach((wt, t) => { if (text.includes(t)) { ts += wt; n++; hits.push(t); if (t.length >= 4) long = true; } });
+                const need = s.terms.size <= 3 ? 1 : 2;
+                if (n >= need || long) score += ts;
+            }
+            return { score, hits };
+        }
+
+        function scopeMatches(q) {
+            if (!activeScope) return true;
+            const r = scoreQuestionForScope(q);
+            scopeCache.set(q.id, r);
+            return r.score > 0;
+        }
+
+        function sortByScope(list) {
+            if (!activeScope) return list;
+            const sc = q => scopeCache.get(q.id)?.score || 0;
+            activeScope.max = list.reduce((m, q) => Math.max(m, sc(q)), 1);
+            return [...list].sort((a, b) => {
+                const d = sc(b) - sc(a);
+                if (d) return d;
+                const pa = pageOfQuestion(a), pb = pageOfQuestion(b);
+                return (pa !== null && pb !== null) ? pa - pb : 0;
+            });
+        }
+
+        function scopeBadge(item) {
+            if (!activeScope) return '';
+            const r = scopeCache.get(item.id); if (!r) return '';
+            const ratio = r.score / (activeScope.max || 1);
+            const stars = ratio > 0.66 ? '★★★' : ratio > 0.33 ? '★★' : '★';
+            const kws = [...new Set(r.hits)].slice(0, 4).map(escapeHtml).join('、');
+            return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">相關度 ${stars}${kws ? '｜' + kws : ''}</span>`;
+        }
+
+        function highlightTerms(text) {
+            const safe = escapeHtml(text);
+            if (!activeScope || !activeScope.terms.size) return safe;
+            const terms = [...activeScope.terms.keys()].sort((a, b) => b.length - a.length).slice(0, 60)
+                .map(t => escapeHtml(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            if (!terms.length) return safe;
+            return safe.replace(new RegExp(terms.join('|'), 'gi'), m => `<mark class="bg-amber-300/50 dark:bg-amber-400/30 text-inherit rounded px-0.5">${m}</mark>`);
+        }
+
+        function fillScopeExample(t) { document.getElementById('scope-input').value = t; applyScope(); }
+
+        function setScopeStatus() {
+            const box = document.getElementById('scope-status-box');
+            if (!activeScope) { box.classList.add('hidden'); return; }
+            const p = [];
+            activeScope.chapters.forEach(([a, b]) => p.push(a === b ? `第${a}章` : `第${a}–${b}章`));
+            activeScope.pages.forEach(([a, b]) => p.push(a === b ? `第${a}頁` : `第${a}–${b}頁`));
+            if (activeScope.terms.size) p.push(`${activeScope.terms.size} 個關鍵字`);
+            document.getElementById('scope-status-text').textContent = `已辨識範圍：${p.join('｜')}`;
+            box.classList.remove('hidden');
+        }
+
+        function applyScope() {
+            const raw = document.getElementById('scope-input').value.trim();
+            if (!raw) { clearScope(true); return; }
+            if (questionBank.length === 0) { showToast('題庫還是空的，請先匯入題庫再指定課本範圍喔！', 'warning'); return; }
+            const { pages, chapters, rest } = parseScopeInput(raw);
+            const terms = buildScopeTerms(rest);
+            if (!pages.length && !chapters.length && terms.size === 0) { showToast('看不出範圍，請輸入章節、頁碼或關鍵字。', 'warning'); return; }
+            activeScope = { pages, chapters, terms };
+            selectedExtractTags.clear();
+            renderExtractTags();
+            setScopeStatus();
+            executeExtraction(false, true);
+            const n = currentExtractedList.length;
+            showToast(n > 0 ? `在這個範圍找到 ${n} 道相關題目（已依相關度排序）` : '沒找到相關題目，可以試試加更多關鍵字，或按「AI 擴充」。', n > 0 ? 'success' : 'warning');
+        }
+
+        function clearScope(reExtract = true) {
+            activeScope = null; scopeCache.clear();
+            const input = document.getElementById('scope-input'); if (input) input.value = '';
+            setScopeStatus();
+            if (reExtract) executeExtraction();
+        }
+
+        async function aiExpandScope() {
+            if (!document.getElementById('scope-input').value.trim()) { showToast('請先輸入課本範圍或關鍵字。', 'warning'); return; }
+            if (!activeScope) { applyScope(); if (!activeScope) return; }
+            const apiKey = getActiveGeminiApiKey();
+            if (!apiKey) { showToast('AI 擴充需要先設定 Gemini API 金鑰（右上角鑰匙）。', 'warning'); openApiKeyModal(); return; }
+            updateBatchProgress(true, 'AI 正在擴充課本範圍的關鍵字...', '尋找同義詞、相關名詞與英文縮寫', 50);
+            try {
+                const base = [...activeScope.terms.keys()].slice(0, 40).join('、');
+                const raw = document.getElementById('scope-input').value.slice(0, 1500);
+                const res = await callGeminiJsonWithRetry(apiKey, {
+                    contents: [{ role: 'user', parts: [{ text: `以下是一份課本範圍：\n${raw}\n已抓到的關鍵字：${base}\n請再補充 30 個出題時可能出現的相關專有名詞、同義詞、英文縮寫（繁體中文為主）。` }] }],
+                    generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { keywords: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['keywords'] } }
+                });
+                (res.keywords || []).forEach(k => { const t = String(k).trim().toLowerCase(); if (t.length >= 2 && !activeScope.terms.has(t)) activeScope.terms.set(t, 2); });
+                setScopeStatus();
+                executeExtraction(false, true);
+                showToast(`AI 擴充完成，目前共找到 ${currentExtractedList.length} 道相關題目`, 'success');
+            } catch (e) {
+                showToast(`AI 擴充失敗：${e.message}`, 'error');
+            } finally { updateBatchProgress(false); }
+        }
+
+        function toggleQuizMode() {
+            showGlobalAnswers = !showGlobalAnswers;
+            document.getElementById('quiz-mode-btn').innerHTML = showGlobalAnswers
+                ? '<i class="fa-solid fa-eye"></i><span>答案：顯示</span>'
+                : '<i class="fa-solid fa-eye-slash"></i><span>測驗模式：答案已隱藏</span>';
+            renderExtractedResults();
+        }
+
+        document.getElementById('scope-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyScope(); }
+        });
+
         function escapeHtml(str) {
             return String(str || '')
                 .replace(/&/g, '&amp;')
