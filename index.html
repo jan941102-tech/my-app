@@ -534,11 +534,11 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <button type="button" id="toggle-all-answers-btn" onclick="toggleGlobalAnswers()"
-                                class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer">
-                                <i id="toggle-answers-icon" class="fa-solid fa-eye"></i>
-                                <span id="toggle-answers-text">顯示答案</span>
-                            </button>
+    <button type="button" onclick="runAiRefineCurrentResults()"
+    class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+    <i class="fa-solid fa-wand-magic-sparkles"></i>
+    <span>AI 整理/搜題</span>
+</button>
 
                             <button type="button" onclick="copyExtractedExam(true)" title="複製題目與標準答案"
                                 class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
@@ -1615,14 +1615,6 @@ ${JSON.stringify(bankSummary)}`
                 return;
             }
 
-            // 檢查是否需要 API Key
-            const needsAi = validFiles.some(f => (f.type && f.type.startsWith('image/')) || /\.(pdf|docx)$/i.test(f.name));
-            if (needsAi && !getActiveGeminiApiKey()) {
-                showToast('資料夾內含 PDF / Word / 圖片，請先設定 Gemini API 金鑰！', 'warning');
-                openApiKeyModal();
-                return;
-            }
-
             const bankName = overrideRootBankName || validFiles[0].name.replace(/\.[^/.]+$/, '').trim() || '匯入題庫';
             let totalAddedQuestions = 0;
             let successFileCount = 0;
@@ -2008,232 +2000,148 @@ ${JSON.stringify(bankSummary)}`
             return chunks;
         }
 
-        async function importBankFileUnified(file, options = {}) {
-            const { overrideBankName = '', extraFolderTags = [], silent = false, onChunkProgress = null } = options;
-            const fileName = file.name.toLowerCase();
-            const cleanBankName = overrideBankName || file.name.replace(/\.[^/.]+$/, '').trim() || file.name;
-            const folderTagsPrefix = Array.isArray(extraFolderTags) ? extraFolderTags.filter(Boolean) : [];
+    async function importBankFileUnified(file, options = {}) {
+    const { overrideBankName = '', extraFolderTags = [], silent = false, onChunkProgress = null } = options;
+    const fileName = file.name.toLowerCase();
+    const cleanBankName = overrideBankName || file.name.replace(/\.[^/.]+$/, '').trim() || file.name;
+    const folderTagsPrefix = Array.isArray(extraFolderTags) ? extraFolderTags.filter(Boolean) : [];
+
+    if (!silent) {
+        updateBatchProgress(true, `正在本地極速讀取：${file.name}`, '免呼叫 AI，數秒內完成...', 10);
+    }
+
+    try {
+        // 1. PDF 檔案：純本地抽取每一頁文字（0 API 消耗、極速入庫）
+        if (fileName.endsWith('.pdf')) {
+            const pageRecords = await extractContentFromPdfFile(file, onChunkProgress);
+            if (pageRecords.length === 0) {
+                if (!silent) updateBatchProgress(false);
+                return { addedCount: 0, tags: [], error: 'PDF 內容為空' };
+            }
+
+            let added = 0;
+            const fileTag = file.name.replace(/\.[^/.]+$/, '').trim();
+            const mergedTags = Array.from(new Set([...folderTagsPrefix, fileTag]));
+
+            pageRecords.forEach(p => {
+                const cleanText = (p.text || '').trim();
+                if (cleanText.length > 5 || p.snapshot) {
+                    questionBank.unshift({
+                        id: `pdf-${Date.now()}-${p.pageNum}-${Math.random().toString(36).substring(2, 6)}`,
+                        sourceBank: cleanBankName,
+                        tags: mergedTags,
+                        question: cleanText
+                            ? `【${file.name} 第 ${p.pageNum} 頁】\n${cleanText}`
+                            : `【${file.name} 第 ${p.pageNum} 頁】（掃描圖片頁，可點擊 AI 搜題辨識）`,
+                        answer: '（本地極速匯入原文，如需標準答案與詳解請點擊「AI 智慧搜題」）',
+                        explanation: '',
+                        image: p.snapshot || '',
+                        createdAt: Date.now()
+                    });
+                    added++;
+                }
+            });
 
             if (!silent) {
-                updateBatchProgress(true, `正在讀取檔案：${file.name}`, '分析文件結構...', 10);
+                updateBatchProgress(false);
+                if (added > 0) activateUploadedBank(cleanBankName, new Set(mergedTags), added);
+                else showToast(`PDF「${file.name}」內無可讀取內容`, 'warning');
             }
-
-            try {
-                // 1. PDF 檔案處理（每 3 頁一批分段解析 + 掃描頁自動轉圖辨識）
-                if (fileName.endsWith('.pdf')) {
-                    const pageRecords = await extractContentFromPdfFile(file, onChunkProgress);
-                    if (pageRecords.length === 0) {
-                        if (!silent) updateBatchProgress(false);
-                        return { addedCount: 0, tags: [], error: 'PDF 內容為空' };
-                    }
-
-                    const PAGES_PER_BATCH = 3;
-                    const totalBatches = Math.ceil(pageRecords.length / PAGES_PER_BATCH);
-                    let totalAdded = 0;
-                    const allTags = new Set(folderTagsPrefix);
-                    let lastError = '';
-
-                    for (let b = 0; b < totalBatches; b++) {
-                        const batchPages = pageRecords.slice(b * PAGES_PER_BATCH, (b + 1) * PAGES_PER_BATCH);
-                        const ratio = 0.25 + ((b + 0.5) / totalBatches) * 0.75;
-                        const progressMsg = `AI 正在解析第 ${b + 1}/${totalBatches} 批次（頁碼 ${batchPages[0].pageNum}~${batchPages[batchPages.length - 1].pageNum}）...`;
-                        if (onChunkProgress) onChunkProgress(progressMsg, ratio);
-                        else if (!silent) updateBatchProgress(true, file.name, progressMsg, ratio * 100);
-
-                        let batchText = '';
-                        const batchSnapshots = {};
-                        const scannedImagesForBatch = [];
-
-                        batchPages.forEach(p => {
-                            if (p.snapshot) batchSnapshots[p.pageNum] = p.snapshot;
-                            if (p.isScannedPage && p.snapshot) {
-                                scannedImagesForBatch.push(p.snapshot);
-                                batchText += `\n--- [PAGE_${p.pageNum}] (純掃描圖片頁，請直接辨識附圖文字) ---\n`;
-                            } else if (p.text) {
-                                batchText += `\n--- [PAGE_${p.pageNum}] ${p.snapshot ? '(此頁含圖表)' : ''} ---\n${p.text}\n`;
-                            }
-                        });
-
-                        const res = await callGeminiParseAndImport(
-                            batchText.trim(),
-                            scannedImagesForBatch,
-                            folderTagsPrefix.join(', '),
-                            false,
-                            cleanBankName,
-                            true,
-                            { pdfPageSnapshots: batchSnapshots }
-                        );
-                        totalAdded += res.addedCount;
-                        res.tags.forEach(t => allTags.add(t));
-                        if (res.error) lastError = res.error;
-                    }
-
-                    if (!silent) {
-                        updateBatchProgress(false);
-                        if (totalAdded > 0) activateUploadedBank(cleanBankName, allTags, totalAdded);
-                        else showToast(`PDF 解析失敗：${lastError || '未找到題目內容'}`, 'error');
-                    }
-                    return { addedCount: totalAdded, tags: Array.from(allTags), error: lastError };
-                }
-
-                // 2. Word (.docx) 檔案處理（長文自動分段解析 + 保留內嵌圖片）
-                if (fileName.endsWith('.docx')) {
-                    if (onChunkProgress) onChunkProgress('正在萃取 Word 文字與內嵌圖片...', 0.2);
-                    const { fullText, extractedImages } = await extractContentFromDocxFile(file);
-                    if (!fullText) {
-                        if (!silent) updateBatchProgress(false);
-                        return { addedCount: 0, tags: [], error: 'Word 檔案內無可讀取文字' };
-                    }
-
-                    const chunks = splitTextIntoChunks(fullText, 3200);
-                    let totalAdded = 0;
-                    const allTags = new Set(folderTagsPrefix);
-                    let lastError = '';
-
-                    for (let c = 0; c < chunks.length; c++) {
-                        const ratio = 0.2 + ((c + 0.5) / chunks.length) * 0.8;
-                        const progressMsg = `AI 正在解析 Word 第 ${c + 1}/${chunks.length} 段落...`;
-                        if (onChunkProgress) onChunkProgress(progressMsg, ratio);
-                        else if (!silent) updateBatchProgress(true, file.name, progressMsg, ratio * 100);
-
-                        const res = await callGeminiParseAndImport(
-                            chunks[c],
-                            [],
-                            folderTagsPrefix.join(', '),
-                            false,
-                            cleanBankName,
-                            true,
-                            { docxImages: extractedImages }
-                        );
-                        totalAdded += res.addedCount;
-                        res.tags.forEach(t => allTags.add(t));
-                        if (res.error) lastError = res.error;
-                    }
-
-                    if (!silent) {
-                        updateBatchProgress(false);
-                        if (totalAdded > 0) activateUploadedBank(cleanBankName, allTags, totalAdded);
-                        else showToast(`Word 解析失敗：${lastError || '未找到題目內容'}`, 'error');
-                    }
-                    return { addedCount: totalAdded, tags: Array.from(allTags), error: lastError };
-                }
-
-                // 3. JSON / CSV / TXT 本地快速解析
-                const content = await file.text();
-                let added = 0;
-                const importedTags = new Set(folderTagsPrefix);
-
-                if (fileName.endsWith('.json')) {
-                    const parsed = JSON.parse(content);
-                    if (!Array.isArray(parsed)) throw new Error('JSON 陣列格式錯誤');
-                    parsed.forEach(item => {
-                        if (item.question && item.answer) {
-                            const baseTags = Array.isArray(item.tags) && item.tags.length > 0
-                                ? item.tags.map(t => String(t).trim()).filter(Boolean)
-                                : detectAutoTagsFromText(String(item.question), cleanBankName);
-                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                            mergedTags.forEach(t => importedTags.add(t));
-                            questionBank.unshift({
-                                id: 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                sourceBank: overrideBankName || item.sourceBank || cleanBankName,
-                                tags: mergedTags,
-                                question: String(item.question),
-                                answer: String(item.answer),
-                                explanation: item.explanation ? String(item.explanation) : '',
-                                image: item.image || '',
-                                createdAt: item.createdAt || Date.now()
-                            });
-                            added++;
-                        }
-                    });
-                } else if (fileName.endsWith('.csv')) {
-                    const lines = content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                    lines.forEach((line, idx) => {
-                        const cols = parseCsvLine(line);
-                        if (idx === 0 && (cols[0]?.includes('標籤') || cols[1]?.includes('題目'))) return;
-                        if (cols.length >= 3 && cols[1] && cols[2]) {
-                            const baseTags = cols[0]
-                                ? cols[0].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                                : detectAutoTagsFromText(cols[1], cleanBankName);
-                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                            mergedTags.forEach(t => importedTags.add(t));
-                            questionBank.unshift({
-                                id: 'csv-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                sourceBank: cleanBankName,
-                                tags: mergedTags,
-                                question: cols[1].replace(/\\n/g, '\n'),
-                                answer: cols[2],
-                                explanation: cols[3] ? cols[3].replace(/\\n/g, '\n') : '',
-                                image: cols[4] && cols[4].startsWith('data:image') ? cols[4] : '',
-                                createdAt: Date.now()
-                            });
-                            added++;
-                        }
-                    });
-                } else {
-                    // TXT：支援標準 --- 分隔格式，若非標準格式且有設定 API Key 則自動交給 AI 拆題！
-                    const blocks = content.split(/\n-{3,}\n/).map(b => b.trim()).filter(Boolean);
-                    let currentSectionTag = '';
-                    blocks.forEach(block => {
-                        const tagMatch = block.match(/^(?:標籤|範圍|分類|章節)[：:]\s*(.+)$/m);
-                        const ansMatch = block.match(/^(?:答案|解答)[：:]\s*(.+)$/m);
-                        const expMatch = block.match(/^(?:詳解|解析|說明)[：:]\s*([\s\S]+)$/m);
-                        if (!ansMatch && block.length <= 40) {
-                            currentSectionTag = block.replace(/^[#【\[\s]+|[】\]\s]+$/g, '').trim();
-                            return;
-                        }
-                        let qText = block
-                            .replace(/^(?:標籤|範圍|分類|章節)[：:].*$/gm, '')
-                            .replace(/^(?:答案|解答)[：:].*$/gm, '')
-                            .replace(/^(?:詳解|解析|說明)[：:][\s\S]*$/gm, '')
-                            .replace(/^(?:題目|題幹)[：:]\s*/m, '')
-                            .trim();
-                        if (qText && ansMatch) {
-                            const baseTags = tagMatch
-                                ? tagMatch[1].split(/[,，、;；]+/).map(t => t.trim()).filter(Boolean)
-                                : detectAutoTagsFromText(qText, currentSectionTag || cleanBankName);
-                            const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
-                            mergedTags.forEach(t => importedTags.add(t));
-                            questionBank.unshift({
-                                id: 'txt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-                                sourceBank: cleanBankName,
-                                tags: mergedTags,
-                                question: qText,
-                                answer: ansMatch[1].trim(),
-                                explanation: expMatch ? expMatch[1].trim() : '',
-                                image: '',
-                                createdAt: Date.now()
-                            });
-                            added++;
-                        }
-                    });
-
-                    // 如果 TXT 是隨意複製的題庫（沒有 ---），自動改用 AI 分段解析
-                    if (added === 0 && content.trim().length > 10 && getActiveGeminiApiKey()) {
-                        const chunks = splitTextIntoChunks(content.trim(), 3200);
-                        for (let c = 0; c < chunks.length; c++) {
-                            const res = await callGeminiParseAndImport(chunks[c], [], folderTagsPrefix.join(', '), false, cleanBankName, true);
-                            added += res.addedCount;
-                            res.tags.forEach(t => importedTags.add(t));
-                        }
-                    }
-                }
-
-                if (!silent) {
-                    updateBatchProgress(false);
-                    if (added > 0) activateUploadedBank(cleanBankName, importedTags, added);
-                    else showToast(`無法從「${file.name}」解析出有效題目，請確認檔案內容或 API 金鑰設定。`, 'error');
-                }
-                return { addedCount: added, tags: Array.from(importedTags), error: added === 0 ? '格式未包含有效題目' : '' };
-            } catch (err) {
-                console.error(err);
-                if (!silent) {
-                    updateBatchProgress(false);
-                    showToast(`讀取「${file.name}」失敗：${err.message || '檔案格式錯誤'}`, 'error');
-                }
-                return { addedCount: 0, tags: [], error: err.message || '檔案讀取異常' };
-            }
+            return { addedCount: added, tags: mergedTags, error: added === 0 ? '無可讀取文字' : '' };
         }
+
+        // 2. Word (.docx) 檔案：純本地抽取文字與內嵌圖片（0 API 消耗）
+        if (fileName.endsWith('.docx')) {
+            if (onChunkProgress) onChunkProgress('正在本地萃取 Word 文字與圖片...', 0.5);
+            const { fullText, extractedImages } = await extractContentFromDocxFile(file);
+            if (!fullText) {
+                if (!silent) updateBatchProgress(false);
+                return { addedCount: 0, tags: [], error: 'Word 檔案內無可讀取文字' };
+            }
+
+            const chunks = splitTextIntoChunks(fullText, 1800);
+            const fileTag = file.name.replace(/\.[^/.]+$/, '').trim();
+            const mergedTags = Array.from(new Set([...folderTagsPrefix, fileTag]));
+
+            chunks.forEach((chunk, idx) => {
+                questionBank.unshift({
+                    id: `docx-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
+                    sourceBank: cleanBankName,
+                    tags: mergedTags,
+                    question: `【${file.name} 第 ${idx + 1} 段】\n${chunk.replace(/\[DOCX_IMG_\d+\]/g, '').trim()}`,
+                    answer: '（本地極速匯入原文，如需標準答案與詳解請點擊「AI 智慧搜題」）',
+                    explanation: '',
+                    image: extractedImages[idx] || '',
+                    createdAt: Date.now()
+                });
+            });
+
+            if (!silent) {
+                updateBatchProgress(false);
+                activateUploadedBank(cleanBankName, new Set(mergedTags), chunks.length);
+            }
+            return { addedCount: chunks.length, tags: mergedTags, error: '' };
+        }
+
+        // 3. JSON / CSV / TXT 維持原本快速解析
+        const content = await file.text();
+        let added = 0;
+        const importedTags = new Set(folderTagsPrefix);
+        if (fileName.endsWith('.json')) {
+            const parsed = JSON.parse(content);
+            if (!Array.isArray(parsed)) throw new Error('JSON 陣列格式錯誤');
+            parsed.forEach(item => {
+                if (item.question && item.answer) {
+                    const baseTags = Array.isArray(item.tags) && item.tags.length > 0
+                        ? item.tags.map(t => String(t).trim()).filter(Boolean)
+                        : detectAutoTagsFromText(String(item.question), cleanBankName);
+                    const mergedTags = Array.from(new Set([...folderTagsPrefix, ...baseTags]));
+                    mergedTags.forEach(t => importedTags.add(t));
+                    questionBank.unshift({
+                        id: 'imp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                        sourceBank: overrideBankName || item.sourceBank || cleanBankName,
+                        tags: mergedTags,
+                        question: String(item.question),
+                        answer: String(item.answer),
+                        explanation: item.explanation ? String(item.explanation) : '',
+                        image: item.image || '',
+                        createdAt: item.createdAt || Date.now()
+                    });
+                    added++;
+                }
+            });
+        } else {
+            const fileTag = file.name.replace(/\.[^/.]+$/, '').trim();
+            const mergedTags = Array.from(new Set([...folderTagsPrefix, fileTag]));
+            mergedTags.forEach(t => importedTags.add(t));
+            splitTextIntoChunks(content.trim(), 1800).forEach((chunk, idx) => {
+                questionBank.unshift({
+                    id: `txt-${Date.now()}-${idx}`,
+                    sourceBank: cleanBankName,
+                    tags: mergedTags,
+                    question: `【${file.name} 第 ${idx + 1} 段】\n${chunk}`,
+                    answer: '（本地極速匯入原文，如需標準答案與詳解請點擊「AI 智慧搜題」）',
+                    explanation: '',
+                    image: '',
+                    createdAt: Date.now()
+                });
+                added++;
+            });
+        }
+
+        if (!silent) {
+            updateBatchProgress(false);
+            if (added > 0) activateUploadedBank(cleanBankName, importedTags, added);
+        }
+        return { addedCount: added, tags: Array.from(importedTags), error: '' };
+    } catch (err) {
+        if (!silent) {
+            updateBatchProgress(false);
+            showDiagnosticAlert(`讀取「${file.name}」失敗：${err.message || '檔案格式錯誤'}`);
+        }
+        return { addedCount: 0, tags: [], error: err.message || '檔案讀取異常' };
+    }
+}
 
         function activateUploadedBank(bankName, importedTagsSet, addedCount) {
             selectedBankSource = bankName;
@@ -2892,7 +2800,34 @@ ${rawText ? `\n以下是需要解析的內容：\n${rawText}` : ''}`
                 setTimeout(() => toast.remove(), 260);
             }, 4200);
         }
+async function runAiRefineCurrentResults() {
+    if (currentExtractedList.length === 0) {
+        showToast('請先用關鍵字或標籤篩選出要交給 AI 整理的頁面或段落！', 'warning');
+        return;
+    }
+    const apiKey = getActiveGeminiApiKey();
+    if (!apiKey) {
+        showToast('請先點擊右上角「🔑 鑰匙圖示」設定 Gemini API 金鑰！', 'warning');
+        openApiKeyModal();
+        return;
+    }
+    const kw = document.getElementById('extract-keyword').value.trim();
+    const targetBatch = currentExtractedList.slice(0, 5); // 一次最多送 5 頁，速度最快也不易超限
+    const combinedText = targetBatch.map(item => item.question).join('\n\n');
 
+    updateBatchProgress(true, 'AI 正在為您精準抓題與補答案...', `正在分析目前篩選出的 ${targetBatch.length} 筆資料...`, 40);
+    try {
+        const promptText = kw
+            ? `請從以下內容中，找出所有與「${kw}」相關的考題，整理出完整題幹、選項、標準答案與簡短詳解：\n\n${combinedText}`
+            : `請將以下內容整理成一題一題的結構化考題（包含完整題幹、選項、標準答案與簡短詳解）：\n\n${combinedText}`;
+        const res = await callGeminiParseAndImport(promptText, [], kw || 'AI精選題庫', false, 'AI 智慧搜題結果', false);
+        if (res.addedCount > 0) {
+            showToast(`AI 已整理出 ${res.addedCount} 道完整題目！`, 'success');
+        }
+    } finally {
+        updateBatchProgress(false);
+    }
+}
         function escapeHtml(str) {
             return String(str || '')
                 .replace(/&/g, '&amp;')
