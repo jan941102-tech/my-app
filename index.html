@@ -2710,32 +2710,40 @@ ${JSON.stringify(bankSummary)}`
         }
 
         async function callGeminiJsonWithRetry(apiKey, payload) {
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-            let response = null;
-            const delays = [1500, 3000, 5000];
-            for (let attempt = 0; attempt <= delays.length; attempt++) {
-                response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                if (response.ok) break;
-                if (response.status === 400 || response.status === 403) {
-                    const errBody = await response.json().catch(() => ({}));
-                    throw new Error(errBody?.error?.message || 'API 金鑰無效或無權限');
-                }
-                if (attempt < delays.length) {
-                    await new Promise(r => setTimeout(r, delays[attempt]));
-                }
+    // 同時相容 AQ. (Vertex Express) 與 AIzaSy (AI Studio) 並自動切換可用模型
+    const endpointUrls = [
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+    ];
+
+    let lastErrMsg = 'API 連線失敗';
+    for (const apiUrl of endpointUrls) {
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (response.ok) {
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('AI 未回傳結構化內容');
+                return JSON.parse(jsonText);
             }
-            if (!response || !response.ok) {
-                throw new Error(`API 連線失敗 (HTTP ${response?.status || 'Network'})`);
+            const errBody = await response.json().catch(() => ({}));
+            lastErrMsg = `HTTP ${response.status}: ${errBody?.error?.message || '端點無效'}`;
+            // 只要不是 429 (頻率限制)，就直接換下一個端點/模型試
+            if (response.status === 429) {
+                await new Promise(r => setTimeout(r, 2000));
             }
-            const result = await response.json();
-            const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!jsonText) throw new Error('AI 未回傳結構化內容');
-            return JSON.parse(jsonText);
+        } catch (netErr) {
+            lastErrMsg = netErr.message || '網路請求異常';
         }
+    }
+    throw new Error(lastErrMsg);
+}
 
         async function callGeminiParseAndImport(rawText, base64DataUrlList, defaultTagsRaw, attachDirectImage = false, overrideBankName = '', silent = false, mediaContext = {}) {
             const apiKey = getActiveGeminiApiKey();
